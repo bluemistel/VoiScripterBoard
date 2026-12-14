@@ -1,0 +1,133 @@
+<Window x:Class="VoiScripterBoard.App.Views.CutDirectionWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:VoiScripterBoard.App.Views"
+        Title="カメラと場面転換" Width="1180" Height="780" MinWidth="900" MinHeight="600"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        FontFamily="{StaticResource UiFont}"
+        Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource FgBrush}"
+        PreviewKeyDown="Window_PreviewKeyDown">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="340" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== 左: 枠の編集とプレビュー ===== -->
+        <Grid Margin="16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <DockPanel Margin="0,0,0,10">
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                    <TextBlock Text="編集する枠" VerticalAlignment="Center" Margin="0,0,8,0" Style="{StaticResource SectionLabel}" />
+                    <RadioButton x:Name="EditStart" Content="開始" Style="{StaticResource ToggleChip}" GroupName="edit" IsChecked="True" Margin="0,0,6,0" Checked="EditTarget_Checked" />
+                    <RadioButton x:Name="EditEnd" Content="終了" Style="{StaticResource ToggleChip}" GroupName="edit" Checked="EditTarget_Checked" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource SubText}" VerticalAlignment="Center" Margin="16,0,0,0" TextWrapping="Wrap"
+                           Text="枠の中をドラッグで移動、角をドラッグかホイールで大きさを変えます。赤が開始、青が終了。" />
+            </DockPanel>
+
+            <Border Grid.Row="1" Background="{DynamicResource WellBrush}" CornerRadius="6" ClipToBounds="True">
+                <Grid x:Name="StageHost" SizeChanged="StageHost_SizeChanged" Margin="12">
+                    <Canvas x:Name="Stage" HorizontalAlignment="Center" VerticalAlignment="Center" Background="White"
+                            MouseLeftButtonDown="Stage_MouseLeftButtonDown" MouseMove="Stage_MouseMove"
+                            MouseLeftButtonUp="Stage_MouseLeftButtonUp" MouseWheel="Stage_MouseWheel">
+                        <Image x:Name="CanvasImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <Path x:Name="Shade" Fill="#66000000" IsHitTestVisible="False" />
+                        <Line x:Name="MoveArrow" Stroke="#037EC9" StrokeThickness="2" IsHitTestVisible="False" />
+                        <Rectangle x:Name="EndRect" Stroke="#037EC9" StrokeThickness="3" StrokeDashArray="3 2" IsHitTestVisible="False" />
+                        <Rectangle x:Name="StartRect" Stroke="#D33949" StrokeThickness="3" IsHitTestVisible="False" />
+                        <TextBlock x:Name="StartLabel" Text="開始" Foreground="White" Background="#D33949" Padding="4,0" FontSize="11" IsHitTestVisible="False" />
+                        <TextBlock x:Name="EndLabel" Text="終了" Foreground="White" Background="#037EC9" Padding="4,0" FontSize="11" IsHitTestVisible="False" />
+                    </Canvas>
+                </Grid>
+            </Border>
+
+            <!-- 動きの確認 -->
+            <DockPanel Grid.Row="2" Margin="0,12,0,0" Height="198">
+                <Border DockPanel.Dock="Left" Width="352" CornerRadius="6" ClipToBounds="True" Background="Black">
+                    <local:FrameView x:Name="Preview" />
+                </Border>
+                <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                    <Button x:Name="PlayButton" Content="▶ 動きを確認" Click="Play_Click" HorizontalAlignment="Left" MinWidth="130" />
+                    <Slider x:Name="PreviewSlider" Margin="0,12,0,0" Minimum="0" Maximum="1" ValueChanged="PreviewSlider_ValueChanged" />
+                    <TextBlock x:Name="PreviewTime" Style="{StaticResource SubText}" Margin="0,4,0,0" />
+                    <TextBlock Style="{StaticResource SubText}" Margin="0,10,0,0" TextWrapping="Wrap"
+                               Text="プレビューは YMM4 と同じ計算（位置と拡大率をそれぞれ補間）で動きます。" />
+                </StackPanel>
+            </DockPanel>
+        </Grid>
+
+        <!-- ===== 右: 設定 ===== -->
+        <Border Grid.Column="1" Background="{DynamicResource PanelBrush}">
+            <DockPanel Margin="18">
+                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                    <Button Content="決定" Style="{StaticResource PrimaryButton}" MinWidth="90" Margin="0,0,8,0" Click="Ok_Click" IsDefault="True" />
+                    <Button Content="キャンセル" MinWidth="80" IsCancel="True" />
+                </StackPanel>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="カメラ" FontWeight="Bold" FontSize="15" Margin="0,0,0,8" />
+                        <CheckBox x:Name="MovingCheck" Content="カメラを動かす（開始枠 → 終了枠）" Margin="0,0,0,10" Checked="Moving_Changed" Unchecked="Moving_Changed" />
+
+                        <TextBlock Text="よく使う動き" Style="{StaticResource SubText}" Margin="0,0,0,4" />
+                        <WrapPanel Margin="0,0,0,12">
+                            <Button Content="全体を映す" Style="{StaticResource SmallButton}" Margin="0,0,6,6" Click="PresetWhole_Click" />
+                            <Button Content="ズームイン" Style="{StaticResource SmallButton}" Margin="0,0,6,6" Click="PresetZoomIn_Click" />
+                            <Button Content="ズームアウト" Style="{StaticResource SmallButton}" Margin="0,0,6,6" Click="PresetZoomOut_Click" />
+                            <Button Content="左 → 右" Style="{StaticResource SmallButton}" Margin="0,0,6,6" Click="PresetPanRight_Click" />
+                            <Button Content="右 → 左" Style="{StaticResource SmallButton}" Margin="0,0,6,6" Click="PresetPanLeft_Click" />
+                            <Button Content="上 → 下" Style="{StaticResource SmallButton}" Margin="0,0,6,6" Click="PresetPanDown_Click" />
+                            <Button Content="下 → 上" Style="{StaticResource SmallButton}" Margin="0,0,6,6" Click="PresetPanUp_Click" />
+                        </WrapPanel>
+
+                        <StackPanel x:Name="MotionPanel">
+                            <DockPanel Margin="0,0,0,2">
+                                <TextBlock x:Name="MoveEndLabel" DockPanel.Dock="Right" Style="{StaticResource SubText}" />
+                                <TextBlock Text="動きが止まる位置（カットの長さに対して）" />
+                            </DockPanel>
+                            <Slider x:Name="MoveEndSlider" Minimum="10" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,0,0,10" ValueChanged="MoveEnd_Changed" />
+
+                            <TextBlock Text="動き方" Margin="0,0,0,4" />
+                            <ComboBox x:Name="EasingBox" Margin="0,0,0,8" SelectionChanged="Easing_Changed">
+                                <ComboBoxItem Content="だんだん遅く（減速）" Tag="EaseOut" />
+                                <ComboBoxItem Content="等速" Tag="Linear" />
+                                <ComboBoxItem Content="だんだん速く（加速）" Tag="EaseIn" />
+                                <ComboBoxItem Content="ゆっくり始まりゆっくり止まる" Tag="EaseInOut" />
+                            </ComboBox>
+                        </StackPanel>
+                        <Button Content="カメラを設定しない（中央に固定）" Style="{StaticResource QuietButton}" HorizontalAlignment="Left" Margin="0,0,0,4" Click="ResetCamera_Click" />
+                        <TextBlock x:Name="CameraSummary" Style="{StaticResource SubText}" TextWrapping="Wrap" Margin="0,0,0,18" />
+
+                        <TextBlock Text="場面転換" FontWeight="Bold" FontSize="15" Margin="0,0,0,8" />
+                        <TextBlock Text="カットの入り" Margin="0,0,0,4" />
+                        <DockPanel Margin="0,0,0,10">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                                <TextBox x:Name="InSeconds" Width="54" TextChanged="Transition_Changed" />
+                                <TextBlock Text="秒" VerticalAlignment="Center" Margin="4,0,0,0" />
+                            </StackPanel>
+                            <ComboBox x:Name="InBox" SelectionChanged="Transition_Changed">
+                                <ComboBoxItem Content="なし（そのまま切り替え）" Tag="None" />
+                                <ComboBoxItem Content="フェードイン（黒から）" Tag="Fade" />
+                                <ComboBoxItem Content="クロスフェード（前のカットから）" Tag="CrossFade" />
+                            </ComboBox>
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,6">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                                <TextBox x:Name="OutSeconds" Width="54" TextChanged="Transition_Changed" />
+                                <TextBlock Text="秒" VerticalAlignment="Center" Margin="4,0,0,0" />
+                            </StackPanel>
+                            <CheckBox x:Name="FadeOutCheck" Content="カットの終わりでフェードアウト（黒へ）" VerticalAlignment="Center" Checked="Transition_Changed" Unchecked="Transition_Changed" />
+                        </DockPanel>
+                        <TextBlock x:Name="TransitionNote" Style="{StaticResource SubText}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

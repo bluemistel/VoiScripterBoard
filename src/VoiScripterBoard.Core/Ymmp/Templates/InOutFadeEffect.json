@@ -1,0 +1,11 @@
+{
+  "$type": "YukkuriMovieMaker.Project.Effects.InOutFadeEffect, YukkuriMovieMaker",
+  "Value": 0.0,
+  "IsInEffect": true,
+  "IsOutEffect": true,
+  "EffectTimeSeconds": 0.5,
+  "EasingType": "Linear",
+  "EasingMode": "Out",
+  "IsEnabled": true,
+  "Remark": ""
+}

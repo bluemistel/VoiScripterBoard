@@ -1,0 +1,504 @@
+{
+  "$type": "YukkuriMovieMaker.Project.Items.TextItem, YukkuriMovieMaker",
+  "Text": "",
+  "Decorations": [],
+  "Font": "BIZ UDPゴシック",
+  "FontSize": {
+    "Values": [
+      {
+        "Value": 60.0
+      }
+    ],
+    "Span": 0.0,
+    "AnimationType": "なし",
+    "Bezier": {
+      "Points": [
+        {
+          "Point": {
+            "X": 0.0,
+            "Y": 0.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        },
+        {
+          "Point": {
+            "X": 1.0,
+            "Y": 1.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        }
+      ],
+      "IsQuadratic": false
+    }
+  },
+  "LineHeight2": {
+    "Values": [
+      {
+        "Value": 113.0
+      }
+    ],
+    "Span": 0.0,
+    "AnimationType": "なし",
+    "Bezier": {
+      "Points": [
+        {
+          "Point": {
+            "X": 0.0,
+            "Y": 0.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        },
+        {
+          "Point": {
+            "X": 1.0,
+            "Y": 1.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        }
+      ],
+      "IsQuadratic": false
+    }
+  },
+  "LetterSpacing2": {
+    "Values": [
+      {
+        "Value": -6.0
+      }
+    ],
+    "Span": 0.0,
+    "AnimationType": "なし",
+    "Bezier": {
+      "Points": [
+        {
+          "Point": {
+            "X": 0.0,
+            "Y": 0.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        },
+        {
+          "Point": {
+            "X": 1.0,
+            "Y": 1.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        }
+      ],
+      "IsQuadratic": false
+    }
+  },
+  "WordWrap": "NoWrap",
+  "MaxWidth": {
+    "Values": [
+      {
+        "Value": 1920.0
+      }
+    ],
+    "Span": 0.0,
+    "AnimationType": "なし",
+    "Bezier": {
+      "Points": [
+        {
+          "Point": {
+            "X": 0.0,
+            "Y": 0.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        },
+        {
+          "Point": {
+            "X": 1.0,
+            "Y": 1.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        }
+      ],
+      "IsQuadratic": false
+    }
+  },
+  "BasePoint": "CenterCenter",
+  "FontColor": "#FF000000",
+  "Style": "Border",
+  "StyleColor": "#FFFFFFFF",
+  "Bold": false,
+  "Italic": false,
+  "Underline": false,
+  "Strikethrough": false,
+  "IsTrimEndSpace": true,
+  "IsDevidedPerCharacter": true,
+  "DisplayInterval": 0.0,
+  "DisplayDirection": "FromFirst",
+  "HideInterval": 0.0,
+  "HideDirection": "Random",
+  "X": {
+    "Values": [
+      {
+        "Value": 0.0
+      }
+    ],
+    "Span": 0.0,
+    "AnimationType": "なし",
+    "Bezier": {
+      "Points": [
+        {
+          "Point": {
+            "X": 0.0,
+            "Y": 0.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        },
+        {
+          "Point": {
+            "X": 1.0,
+            "Y": 1.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        }
+      ],
+      "IsQuadratic": false
+    }
+  },
+  "Y": {
+    "Values": [
+      {
+        "Value": 480.4
+      }
+    ],
+    "Span": 0.0,
+    "AnimationType": "なし",
+    "Bezier": {
+      "Points": [
+        {
+          "Point": {
+            "X": 0.0,
+            "Y": 0.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        },
+        {
+          "Point": {
+            "X": 1.0,
+            "Y": 1.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        }
+      ],
+      "IsQuadratic": false
+    }
+  },
+  "Z": {
+    "Values": [
+      {
+        "Value": 0.0
+      }
+    ],
+    "Span": 0.0,
+    "AnimationType": "なし",
+    "Bezier": {
+      "Points": [
+        {
+          "Point": {
+            "X": 0.0,
+            "Y": 0.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        },
+        {
+          "Point": {
+            "X": 1.0,
+            "Y": 1.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        }
+      ],
+      "IsQuadratic": false
+    }
+  },
+  "Opacity": {
+    "Values": [
+      {
+        "Value": 100.0
+      }
+    ],
+    "Span": 0.0,
+    "AnimationType": "なし",
+    "Bezier": {
+      "Points": [
+        {
+          "Point": {
+            "X": 0.0,
+            "Y": 0.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        },
+        {
+          "Point": {
+            "X": 1.0,
+            "Y": 1.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        }
+      ],
+      "IsQuadratic": false
+    }
+  },
+  "Zoom": {
+    "Values": [
+      {
+        "Value": 100.0
+      }
+    ],
+    "Span": 0.0,
+    "AnimationType": "なし",
+    "Bezier": {
+      "Points": [
+        {
+          "Point": {
+            "X": 0.0,
+            "Y": 0.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        },
+        {
+          "Point": {
+            "X": 1.0,
+            "Y": 1.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        }
+      ],
+      "IsQuadratic": false
+    }
+  },
+  "Rotation": {
+    "Values": [
+      {
+        "Value": 0.0
+      }
+    ],
+    "Span": 0.0,
+    "AnimationType": "なし",
+    "Bezier": {
+      "Points": [
+        {
+          "Point": {
+            "X": 0.0,
+            "Y": 0.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        },
+        {
+          "Point": {
+            "X": 1.0,
+            "Y": 1.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        }
+      ],
+      "IsQuadratic": false
+    }
+  },
+  "FadeIn": 0.0,
+  "FadeOut": 0.0,
+  "Blend": "Normal",
+  "IsInverted": false,
+  "IsClippingWithObjectAbove": false,
+  "IsAlwaysOnTop": false,
+  "IsZOrderEnabled": false,
+  "VideoEffects": [],
+  "Group": 0,
+  "Frame": 0,
+  "Layer": 0,
+  "KeyFrames": {
+    "Frames": [],
+    "Count": 0
+  },
+  "Length": 1,
+  "PlaybackRate": 100.0,
+  "PlaybackRate2": {
+    "Values": [
+      {
+        "Value": 100.0
+      }
+    ],
+    "Span": 0.0,
+    "AnimationType": "なし",
+    "Bezier": {
+      "Points": [
+        {
+          "Point": {
+            "X": 0.0,
+            "Y": 0.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        },
+        {
+          "Point": {
+            "X": 1.0,
+            "Y": 1.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        }
+      ],
+      "IsQuadratic": false
+    }
+  },
+  "ContentOffset": "00:00:00",
+  "Remark": "",
+  "IsLocked": false,
+  "IsHidden": false
+}

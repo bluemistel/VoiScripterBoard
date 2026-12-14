@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/VoiScripterBoard.App/VoiScripterBoard.App.csproj" />
+    <Project Path="src/VoiScripterBoard.Core/VoiScripterBoard.Core.csproj" />
+    <Project Path="src/VoiScripterBoard.Paint/VoiScripterBoard.Paint.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VoiScripterBoard.App.Tests/VoiScripterBoard.App.Tests.csproj" />
+    <Project Path="tests/VoiScripterBoard.Core.Tests/VoiScripterBoard.Core.Tests.csproj" />
+    <Project Path="tests/VoiScripterBoard.Paint.Tests/VoiScripterBoard.Paint.Tests.csproj" />
+  </Folder>
+</Solution>

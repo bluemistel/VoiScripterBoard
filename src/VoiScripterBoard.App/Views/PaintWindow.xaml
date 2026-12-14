@@ -1,0 +1,161 @@
+<Window x:Class="VoiScripterBoard.App.Views.PaintWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:paint="clr-namespace:VoiScripterBoard.Paint;assembly=VoiScripterBoard.Paint"
+        xmlns:conv="clr-namespace:VoiScripterBoard.App.Converters"
+        Title="PICTURE" Width="1400" Height="900" MinWidth="900" MinHeight="560"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource FgBrush}"
+        FontFamily="{StaticResource UiFont}" FontSize="13" UseLayoutRounding="True"
+        PreviewKeyDown="Window_PreviewKeyDown" KeyUp="Window_KeyUp" Closing="Window_Closing">
+    <Window.Resources>
+        <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+    </Window.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="200" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="230" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== 上のツールバー ===== -->
+        <Border Grid.ColumnSpan="3" Background="{DynamicResource PanelBrush}" Padding="14,8"
+                BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,0,0,1">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="TitleText" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" Margin="0,0,16,0" />
+                    <Button x:Name="UndoButton" Content="↶ 元に戻す" Click="Undo_Click" Margin="0,0,6,0" ToolTip="Ctrl+Z" />
+                    <Button x:Name="RedoButton" Content="↷ やり直し" Click="Redo_Click" Margin="0,0,16,0" ToolTip="Ctrl+Y / Ctrl+Shift+Z" />
+                    <Button Content="キャンバスサイズ…" Click="CanvasSize_Click" Margin="0,0,16,0"
+                            ToolTip="横長・縦長にしてパン用の絵にする（元の絵をどこに寄せるか選べます）" />
+                    <Button Content="－" Click="ZoomOut_Click" Padding="10,6" ToolTip="縮小（Ctrl+ホイール）" />
+                    <TextBlock x:Name="ZoomText" Width="52" TextAlignment="Center" VerticalAlignment="Center" Style="{StaticResource SubText}" />
+                    <Button Content="＋" Click="ZoomIn_Click" Padding="10,6" Margin="0,0,6,0" ToolTip="拡大（Ctrl+ホイール）" />
+                    <Button Content="全体" Click="ZoomFit_Click" Margin="0,0,6,0" ToolTip="ウィンドウに合わせる" />
+                    <Button Content="100%" Click="Zoom100_Click" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="変更を破棄" Style="{StaticResource DestructiveButton}" Click="Discard_Click" Margin="0,0,8,0" />
+                    <Button Content="閉じて反映" Style="{StaticResource PrimaryButton}" Click="Done_Click" ToolTip="Esc でも閉じて反映します" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ===== 左: ブラシ・色・太さ ===== -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Background="{DynamicResource PanelBrush}">
+            <StackPanel Margin="12">
+                <TextBlock Text="ブラシ" Style="{StaticResource SectionLabel}" Margin="0,0,0,6" />
+                <ListBox x:Name="BrushList" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource PlainListItem}"
+                         SelectionChanged="BrushList_SelectionChanged">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type paint:BrushPreset}">
+                            <TextBlock Text="{Binding Name}" Padding="10,6" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <ToggleButton x:Name="EraserToggle" Style="{StaticResource ToggleChip}" Content="消しゴム（E）" Margin="0,10,0,0"
+                              Checked="Eraser_Changed" Unchecked="Eraser_Changed" HorizontalAlignment="Stretch" />
+
+                <TextBlock Text="太さ" Style="{StaticResource SectionLabel}" Margin="0,16,0,4" />
+                <DockPanel>
+                    <TextBlock x:Name="SizeText" DockPanel.Dock="Right" Width="44" TextAlignment="Right" Style="{StaticResource SubText}" />
+                    <Slider x:Name="SizeSlider" Minimum="0" Maximum="1" SmallChange="0.01" LargeChange="0.1"
+                            ValueChanged="SizeSlider_ValueChanged" VerticalAlignment="Center"
+                            ToolTip="[ と ] でも変えられます" />
+                </DockPanel>
+
+                <TextBlock Text="色" Style="{StaticResource SectionLabel}" Margin="0,16,0,6" />
+                <WrapPanel x:Name="Swatches" />
+                <DockPanel Margin="0,8,0,0">
+                    <Border x:Name="CurrentColor" DockPanel.Dock="Left" Width="28" Height="28" CornerRadius="6" Margin="0,0,8,0"
+                            BorderBrush="{DynamicResource ButtonBorderBrush}" BorderThickness="1" />
+                    <TextBox x:Name="ColorText" LostFocus="ColorText_Commit" KeyDown="ColorText_KeyDown" ToolTip="#RRGGBB" />
+                </DockPanel>
+
+                <TextBlock Text="ペンの筆圧と傾きを使います。&#x0a;中ボタンまたは Space＋ドラッグで移動、&#x0a;Ctrl＋ホイールで拡大縮小。"
+                           Style="{StaticResource SubText}" FontSize="11" Margin="0,18,0,0" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ===== 中央: キャンバス ===== -->
+        <ScrollViewer x:Name="Scroller" Grid.Row="1" Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                      Background="{DynamicResource WellBrush}" PreviewMouseWheel="Scroller_PreviewMouseWheel"
+                      PreviewMouseDown="Scroller_PreviewMouseDown" PreviewMouseMove="Scroller_PreviewMouseMove" PreviewMouseUp="Scroller_PreviewMouseUp">
+            <Grid x:Name="StageHost" Margin="40">
+                <Grid x:Name="Stage" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Grid.LayoutTransform>
+                        <ScaleTransform x:Name="StageScale" ScaleX="1" ScaleY="1" />
+                    </Grid.LayoutTransform>
+                    <!-- 紙 -->
+                    <Rectangle Fill="White">
+                        <Rectangle.Effect>
+                            <DropShadowEffect BlurRadius="24" ShadowDepth="4" Direction="270" Opacity="0.25" />
+                        </Rectangle.Effect>
+                    </Rectangle>
+                    <!-- レイヤー（下から順） -->
+                    <ItemsControl x:Name="LayerStack" IsHitTestVisible="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <Grid />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type paint:PaintLayer}">
+                                <Image Source="{Binding Bitmap}" Opacity="{Binding Opacity}" Stretch="None"
+                                       Visibility="{Binding IsVisible, Converter={StaticResource BoolToVis}}"
+                                       RenderOptions.BitmapScalingMode="Linear" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <!-- 16:9 のカメラ枠（16:9 でないキャンバスのときだけ） -->
+                    <Canvas x:Name="GuideLayer" IsHitTestVisible="False">
+                        <Rectangle x:Name="CameraGuide" StrokeThickness="3" StrokeDashArray="6 4" Stroke="{DynamicResource PrimaryBrush}" />
+                    </Canvas>
+                    <!-- 入力を受ける面 -->
+                    <Border x:Name="InputLayer" Background="Transparent" Cursor="Pen"
+                            StylusDown="Input_StylusDown" StylusMove="Input_StylusMove" StylusUp="Input_StylusUp"
+                            MouseLeftButtonDown="Input_MouseDown" MouseMove="Input_MouseMove" MouseLeftButtonUp="Input_MouseUp"
+                            LostMouseCapture="Input_LostCapture" />
+                </Grid>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- ===== 右: レイヤー ===== -->
+        <Border Grid.Row="1" Grid.Column="2" Background="{DynamicResource PanelBrush}" Padding="12">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6" LastChildFill="False">
+                    <TextBlock Text="レイヤー" Style="{StaticResource SectionLabel}" DockPanel.Dock="Left" VerticalAlignment="Center" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Content="＋ 追加" Click="AddLayer_Click" />
+                </DockPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                    <TextBlock Text="不透明度" Style="{StaticResource SubText}" FontSize="11" />
+                    <Slider x:Name="OpacitySlider" Minimum="0" Maximum="1" ValueChanged="Opacity_Changed" />
+                    <WrapPanel Margin="0,6,0,0">
+                        <Button Style="{StaticResource SmallButton}" Content="↑" Click="LayerUp_Click" Margin="0,0,4,4" ToolTip="上へ" />
+                        <Button Style="{StaticResource SmallButton}" Content="↓" Click="LayerDown_Click" Margin="0,0,4,4" ToolTip="下へ" />
+                        <Button Style="{StaticResource SmallButton}" Content="名前" Click="RenameLayer_Click" Margin="0,0,4,4" />
+                        <Button Style="{StaticResource SmallButton}" Content="クリア" Click="ClearLayer_Click" Margin="0,0,4,4" />
+                        <Button Style="{StaticResource SmallButton}" Content="削除" Click="RemoveLayer_Click" Margin="0,0,4,4" />
+                    </WrapPanel>
+                </StackPanel>
+                <ListBox x:Name="LayerList" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource PlainListItem}"
+                         SelectionChanged="LayerList_SelectionChanged">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type paint:PaintLayer}">
+                            <DockPanel Margin="6,4">
+                                <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsVisible}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                          ToolTip="表示する" />
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

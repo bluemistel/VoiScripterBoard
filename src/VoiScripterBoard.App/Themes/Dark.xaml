@@ -1,0 +1,48 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <!-- VoiScripter（src/app/globals.css）の配色トークン。ダーク -->
+    <sys:Boolean x:Key="IsDarkTheme">True</sys:Boolean>
+    <Color x:Key="CanvasColor">#1A1A1A</Color>  <!-- エディタ背景 -->
+    <SolidColorBrush x:Key="CanvasBrush" Color="#1A1A1A" />
+    <Color x:Key="PanelColor">#242424</Color>  <!-- ダイアログ・パネル本体 -->
+    <SolidColorBrush x:Key="PanelBrush" Color="#242424" />
+    <Color x:Key="BlockColor">#272727</Color>  <!-- 台本ブロック・表の行 -->
+    <SolidColorBrush x:Key="BlockBrush" Color="#272727" />
+    <Color x:Key="FieldColor">#12FFFFFF</Color>  <!-- 入力欄・セカンダリボタン・チップ -->
+    <SolidColorBrush x:Key="FieldBrush" Color="#12FFFFFF" />
+    <Color x:Key="WellColor">#0DFFFFFF</Color>  <!-- カード内のさらに内側 -->
+    <SolidColorBrush x:Key="WellBrush" Color="#0DFFFFFF" />
+    <Color x:Key="HairlineColor">#1AFFFFFF</Color>  <!-- 区切りのヘアライン -->
+    <SolidColorBrush x:Key="HairlineBrush" Color="#1AFFFFFF" />
+    <Color x:Key="ButtonBorderColor">#24FFFFFF</Color>  <!-- セカンダリボタンの枠 -->
+    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#24FFFFFF" />
+    <Color x:Key="TabBandColor">#2E000000</Color>  <!-- タブ行の帯 -->
+    <SolidColorBrush x:Key="TabBandBrush" Color="#2E000000" />
+    <Color x:Key="FgColor">#E4E4E4</Color>  <!-- 本文 -->
+    <SolidColorBrush x:Key="FgBrush" Color="#E4E4E4" />
+    <Color x:Key="FgSubColor">#9D9995</Color>  <!-- 説明文・非アクティブ -->
+    <SolidColorBrush x:Key="FgSubBrush" Color="#9D9995" />
+    <Color x:Key="FgFaintColor">#84807B</Color>  <!-- 単位・件数・セクションラベル -->
+    <SolidColorBrush x:Key="FgFaintBrush" Color="#84807B" />
+    <Color x:Key="PrimaryColor">#1DB286</Color>  <!-- primary 塗り -->
+    <SolidColorBrush x:Key="PrimaryBrush" Color="#1DB286" />
+    <Color x:Key="PrimaryTextColor">#54DCB3</Color>  <!-- primary をテキスト・アイコンに使うとき -->
+    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#54DCB3" />
+    <Color x:Key="PrimaryTintColor">#211DB286</Color>  <!-- 選択中の色面 -->
+    <SolidColorBrush x:Key="PrimaryTintBrush" Color="#211DB286" />
+    <Color x:Key="OnPrimaryColor">#0F0F0F</Color>  <!-- primary 塗りの上の文字 -->
+    <SolidColorBrush x:Key="OnPrimaryBrush" Color="#0F0F0F" />
+    <Color x:Key="SecondaryColor">#06A6DA</Color>  <!-- secondary -->
+    <SolidColorBrush x:Key="SecondaryBrush" Color="#06A6DA" />
+    <Color x:Key="DestructiveColor">#FE70A3</Color>  <!-- 削除・巻き戻り操作 -->
+    <SolidColorBrush x:Key="DestructiveBrush" Color="#FE70A3" />
+    <Color x:Key="DestructiveTintColor">#24FF5050</Color>
+    <SolidColorBrush x:Key="DestructiveTintBrush" Color="#24FF5050" />
+    <Color x:Key="TogakiButtonColor">#29FFFFFF</Color>  <!-- ト書きアバター -->
+    <SolidColorBrush x:Key="TogakiButtonBrush" Color="#29FFFFFF" />
+    <Color x:Key="TogakiButtonFgColor">#B5B5B5</Color>
+    <SolidColorBrush x:Key="TogakiButtonFgBrush" Color="#B5B5B5" />
+    <Color x:Key="PaperShadowColor">#80000000</Color>  <!-- PICTURE の紙の影 -->
+    <SolidColorBrush x:Key="PaperShadowBrush" Color="#80000000" />
+</ResourceDictionary>

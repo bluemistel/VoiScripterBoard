@@ -1,0 +1,326 @@
+{
+  "$type": "YukkuriMovieMaker.Project.Items.TransitionItem, YukkuriMovieMaker",
+  "X": {
+    "Values": [
+      {
+        "Value": 0.0
+      }
+    ],
+    "Span": 0.0,
+    "AnimationType": "なし",
+    "Bezier": {
+      "Points": [
+        {
+          "Point": {
+            "X": 0.0,
+            "Y": 0.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        },
+        {
+          "Point": {
+            "X": 1.0,
+            "Y": 1.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        }
+      ],
+      "IsQuadratic": false
+    }
+  },
+  "Y": {
+    "Values": [
+      {
+        "Value": 0.0
+      }
+    ],
+    "Span": 0.0,
+    "AnimationType": "なし",
+    "Bezier": {
+      "Points": [
+        {
+          "Point": {
+            "X": 0.0,
+            "Y": 0.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        },
+        {
+          "Point": {
+            "X": 1.0,
+            "Y": 1.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        }
+      ],
+      "IsQuadratic": false
+    }
+  },
+  "Z": {
+    "Values": [
+      {
+        "Value": 0.0
+      }
+    ],
+    "Span": 0.0,
+    "AnimationType": "なし",
+    "Bezier": {
+      "Points": [
+        {
+          "Point": {
+            "X": 0.0,
+            "Y": 0.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        },
+        {
+          "Point": {
+            "X": 1.0,
+            "Y": 1.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        }
+      ],
+      "IsQuadratic": false
+    }
+  },
+  "Opacity": {
+    "Values": [
+      {
+        "Value": 100.0
+      }
+    ],
+    "Span": 0.0,
+    "AnimationType": "なし",
+    "Bezier": {
+      "Points": [
+        {
+          "Point": {
+            "X": 0.0,
+            "Y": 0.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        },
+        {
+          "Point": {
+            "X": 1.0,
+            "Y": 1.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        }
+      ],
+      "IsQuadratic": false
+    }
+  },
+  "Zoom": {
+    "Values": [
+      {
+        "Value": 100.0
+      }
+    ],
+    "Span": 0.0,
+    "AnimationType": "なし",
+    "Bezier": {
+      "Points": [
+        {
+          "Point": {
+            "X": 0.0,
+            "Y": 0.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        },
+        {
+          "Point": {
+            "X": 1.0,
+            "Y": 1.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        }
+      ],
+      "IsQuadratic": false
+    }
+  },
+  "Rotation": {
+    "Values": [
+      {
+        "Value": 0.0
+      }
+    ],
+    "Span": 0.0,
+    "AnimationType": "なし",
+    "Bezier": {
+      "Points": [
+        {
+          "Point": {
+            "X": 0.0,
+            "Y": 0.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        },
+        {
+          "Point": {
+            "X": 1.0,
+            "Y": 1.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        }
+      ],
+      "IsQuadratic": false
+    }
+  },
+  "FadeIn": 0.0,
+  "FadeOut": 0.0,
+  "IsInverted": false,
+  "Blend": "Normal",
+  "IsAlwaysOnTop": false,
+  "IsZOrderEnabled": false,
+  "IsClippingWithObjectAbove": false,
+  "VideoEffects": [],
+  "TransitionType": "YukkuriMovieMaker.Transition.FadeTransitionPlugin, YukkuriMovieMaker, Version=4.58.0.0, Culture=neutral, PublicKeyToken=null",
+  "TransitionParameter": {
+    "$type": "YukkuriMovieMaker.Transition.FadeTransitionParameter, YukkuriMovieMaker",
+    "EasingType": "Linear",
+    "EasingMode": "InOut"
+  },
+  "BeforeVideoEffects": [],
+  "AfterVideoEffects": [],
+  "Group": 0,
+  "Frame": 0,
+  "Layer": 0,
+  "KeyFrames": {
+    "Frames": [],
+    "Count": 0
+  },
+  "Length": 1,
+  "PlaybackRate": 100.0,
+  "PlaybackRate2": {
+    "Values": [
+      {
+        "Value": 100.0
+      }
+    ],
+    "Span": 0.0,
+    "AnimationType": "なし",
+    "Bezier": {
+      "Points": [
+        {
+          "Point": {
+            "X": 0.0,
+            "Y": 0.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        },
+        {
+          "Point": {
+            "X": 1.0,
+            "Y": 1.0
+          },
+          "ControlPoint1": {
+            "X": -0.3,
+            "Y": -0.3
+          },
+          "ControlPoint2": {
+            "X": 0.3,
+            "Y": 0.3
+          }
+        }
+      ],
+      "IsQuadratic": false
+    }
+  },
+  "ContentOffset": "00:00:00",
+  "Remark": "",
+  "IsLocked": false,
+  "IsHidden": false
+}

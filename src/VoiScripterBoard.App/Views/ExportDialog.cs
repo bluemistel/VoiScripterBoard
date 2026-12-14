@@ -1,0 +1,170 @@
+using System.Windows;
+using System.Windows.Controls;
+using VoiScripterBoard.App.Services;
+using VoiScripterBoard.Core.Models;
+using VoiScripterBoard.Core.Ymmp;
+
+namespace VoiScripterBoard.App.Views;
+
+public enum ExportFormat
+{
+    Ymmp,
+    CutImages,
+    SheetPdf,
+    SheetPng,
+    Video,
+}
+
+public sealed record ExportRequest(ExportFormat Format, IReadOnlyList<Scene> Scenes, YmmpExportOptions YmmpOptions, bool VideoSubtitles);
+
+/// <summary>書き出しの設定（形式・対象シーン・YMM4 の設定）。</summary>
+public static class ExportDialog
+{
+    private static readonly (ExportFormat Format, string Label, string Note)[] Formats =
+    [
+        (ExportFormat.Ymmp, "YMM4 プロジェクト（.ymmp）", "カットの絵を TIME の長さで並べ、音声と字幕も配置します"),
+        (ExportFormat.Video, "動画（MP4）", "カメラワーク・場面転換・音声を入れた動画。FFmpeg を使います"),
+        (ExportFormat.CutImages, "カットの画像（PNG）", "1カット1枚。動画サイズで、カメラ枠の中を書き出します"),
+        (ExportFormat.SheetPdf, "絵コンテシート（PDF）", "A4 縦・1ページ5カットの用紙形式"),
+        (ExportFormat.SheetPng, "絵コンテシート（PNG）", "PDF と同じ用紙を1ページ1枚の画像で"),
+    ];
+
+    public static ExportRequest? Show(Window owner, StoryboardProject project, Scene? currentScene, AppSettings settings)
+    {
+        var res = Application.Current;
+        Style Res(string key) => (Style)res.FindResource(key);
+
+        // ---- 形式 ----
+        var formatPanel = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
+        var formatButtons = new Dictionary<ExportFormat, RadioButton>();
+        Enum.TryParse<ExportFormat>(settings.ExportFormat, out var lastFormat);
+        foreach (var (format, label, note) in Formats)
+        {
+            var content = new StackPanel();
+            content.Children.Add(new TextBlock { Text = label });
+            content.Children.Add(new TextBlock { Text = note, Style = Res("SubText"), FontSize = 11 });
+            var rb = new RadioButton { GroupName = "format", Content = content, Margin = new Thickness(0, 0, 0, 8), IsChecked = format == lastFormat };
+            formatButtons[format] = rb;
+            formatPanel.Children.Add(rb);
+        }
+
+        // ---- 対象シーン ----
+        var sceneChecks = new List<(Scene Scene, CheckBox Box)>();
+        var sceneList = new StackPanel();
+        foreach (var scene in project.Scenes)
+        {
+            var box = new CheckBox
+            {
+                Content = $"{scene.Name}（{scene.Cuts.Count} カット・{CutTiming.Format(scene.Cuts.Sum(c => c.Time.TotalMs))}）",
+                IsChecked = true,
+                Margin = new Thickness(0, 0, 0, 4),
+                IsEnabled = scene.Cuts.Count > 0,
+            };
+            if (scene.Cuts.Count == 0) box.IsChecked = false;
+            sceneChecks.Add((scene, box));
+            sceneList.Children.Add(box);
+        }
+        var sceneScroll = new ScrollViewer { Content = sceneList, MaxHeight = 180, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var allButton = new Button { Content = "すべて", Style = Res("SmallButton"), Margin = new Thickness(0, 0, 6, 0) };
+        var currentButton = new Button { Content = "表示中のシーンだけ", Style = Res("SmallButton"), IsEnabled = currentScene is not null };
+        allButton.Click += (_, _) => { foreach (var (s, b) in sceneChecks) b.IsChecked = s.Cuts.Count > 0; };
+        currentButton.Click += (_, _) => { foreach (var (s, b) in sceneChecks) b.IsChecked = s == currentScene && s.Cuts.Count > 0; };
+        var sceneButtons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 14), Children = { allButton, currentButton } };
+
+        // ---- YMM4 の設定 ----
+        var joined = new RadioButton { GroupName = "timeline", Content = "1本のタイムラインにつなげる", IsChecked = !settings.YmmpPerScene, Margin = new Thickness(0, 0, 0, 4) };
+        var perScene = new RadioButton { GroupName = "timeline", Content = "シーンごとにタイムラインを分ける", IsChecked = settings.YmmpPerScene, Margin = new Thickness(0, 0, 0, 8) };
+        var subtitles = new CheckBox { Content = "DIALOGUE を字幕にする", IsChecked = settings.YmmpSubtitles, Margin = new Thickness(0, 0, 0, 4) };
+        var noSpeaker = new CheckBox { Content = "字幕から話者名を外す（ずんだもん「…」→ …）", IsChecked = settings.YmmpSubtitleWithoutSpeaker, Margin = new Thickness(20, 0, 0, 0) };
+        noSpeaker.SetBinding(UIElement.IsEnabledProperty, new System.Windows.Data.Binding(nameof(CheckBox.IsChecked)) { Source = subtitles });
+        var ymmpPanel = new StackPanel { Margin = new Thickness(0, 0, 0, 4) };
+        ymmpPanel.Children.Add(Heading("YMM4 の設定"));
+        ymmpPanel.Children.Add(joined);
+        ymmpPanel.Children.Add(perScene);
+        ymmpPanel.Children.Add(subtitles);
+        ymmpPanel.Children.Add(noSpeaker);
+        ymmpPanel.Children.Add(new TextBlock
+        {
+            Text = $"動画: {project.Video.Width}×{project.Video.Height}・{project.Video.Fps}fps。カットの絵は ymmp と同じ場所の「（名前）_カット画像」フォルダにコピーします。",
+            Style = Res("SubText"), FontSize = 11, TextWrapping = TextWrapping.Wrap, MaxWidth = 420, Margin = new Thickness(0, 8, 0, 0),
+        });
+
+        // ---- 動画の設定 ----
+        var videoSubtitles = new CheckBox { Content = "DIALOGUE を字幕として焼き込む", IsChecked = settings.VideoSubtitles, Margin = new Thickness(0, 0, 0, 4) };
+        var videoNoSpeaker = new CheckBox { Content = "字幕から話者名を外す", IsChecked = settings.YmmpSubtitleWithoutSpeaker, Margin = new Thickness(20, 0, 0, 0) };
+        videoNoSpeaker.SetBinding(UIElement.IsEnabledProperty, new System.Windows.Data.Binding(nameof(CheckBox.IsChecked)) { Source = videoSubtitles });
+        var videoPanel = new StackPanel { Margin = new Thickness(0, 0, 0, 4) };
+        videoPanel.Children.Add(Heading("動画の設定"));
+        videoPanel.Children.Add(videoSubtitles);
+        videoPanel.Children.Add(videoNoSpeaker);
+        videoPanel.Children.Add(new TextBlock
+        {
+            Text = $"{project.Video.Width}×{project.Video.Height}・{project.Video.Fps}fps・H.264 / AAC。",
+            Style = Res("SubText"), FontSize = 11, Margin = new Thickness(0, 8, 0, 0),
+        });
+
+        void UpdateVisibility()
+        {
+            ymmpPanel.Visibility = formatButtons[ExportFormat.Ymmp].IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            videoPanel.Visibility = formatButtons[ExportFormat.Video].IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        }
+        foreach (var rb in formatButtons.Values) rb.Checked += (_, _) => UpdateVisibility();
+        UpdateVisibility();
+
+        var ok = new Button { Content = "書き出す…", IsDefault = true, MinWidth = 90, Margin = new Thickness(0, 0, 8, 0), Style = Res("PrimaryButton") };
+        var cancel = new Button { Content = "キャンセル", IsCancel = true, MinWidth = 80 };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0), Children = { ok, cancel } };
+
+        var panel = new StackPanel { Margin = new Thickness(20), MinWidth = 420 };
+        panel.Children.Add(Heading("書き出す形式"));
+        panel.Children.Add(formatPanel);
+        panel.Children.Add(Heading("対象のシーン"));
+        panel.Children.Add(sceneScroll);
+        panel.Children.Add(sceneButtons);
+        panel.Children.Add(ymmpPanel);
+        panel.Children.Add(videoPanel);
+        panel.Children.Add(buttons);
+
+        var window = new Window
+        {
+            Title = "書き出し",
+            Owner = owner,
+            Content = panel,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ShowInTaskbar = false,
+            FontFamily = (System.Windows.Media.FontFamily)res.FindResource("UiFont"),
+        };
+        window.SetResourceReference(Window.BackgroundProperty, "PanelBrush");
+        window.SetResourceReference(Window.ForegroundProperty, "FgBrush");
+        ok.Click += (_, _) =>
+        {
+            if (!sceneChecks.Any(x => x.Box.IsChecked == true))
+            {
+                MessageBox.Show(window, "書き出すシーンを選んでください（カットがあるシーンだけ選べます）。", "書き出し");
+                return;
+            }
+            window.DialogResult = true;
+        };
+        if (window.ShowDialog() != true) return null;
+
+        var selectedFormat = formatButtons.First(kv => kv.Value.IsChecked == true).Key;
+        settings.ExportFormat = selectedFormat.ToString();
+        settings.YmmpPerScene = perScene.IsChecked == true;
+        settings.YmmpSubtitles = subtitles.IsChecked == true;
+        settings.YmmpSubtitleWithoutSpeaker = selectedFormat == ExportFormat.Video ? videoNoSpeaker.IsChecked == true : noSpeaker.IsChecked == true;
+        settings.VideoSubtitles = videoSubtitles.IsChecked == true;
+
+        var options = new YmmpExportOptions
+        {
+            TimelineMode = settings.YmmpPerScene ? YmmpTimelineMode.PerScene : YmmpTimelineMode.Joined,
+            IncludeSubtitles = settings.YmmpSubtitles,
+            SubtitleWithoutSpeaker = settings.YmmpSubtitleWithoutSpeaker,
+        };
+        var scenes = sceneChecks.Where(x => x.Box.IsChecked == true).Select(x => x.Scene).ToList();
+        return new ExportRequest(selectedFormat, scenes, options, settings.VideoSubtitles);
+    }
+
+    private static TextBlock Heading(string text) => new() { Text = text, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) };
+}

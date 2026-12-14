@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+*.user
+native/mypaint-shim/build/
+native/mypaint-shim/out/
+TestResults/
+/out/
+# YMM4 のプロジェクト（個人のパスが入るので管理しない）
+*.ymmp

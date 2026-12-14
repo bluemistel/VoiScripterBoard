@@ -1,0 +1,419 @@
+<Window x:Class="VoiScripterBoard.App.Views.MainWindow"
+        PreviewKeyDown="Window_PreviewKeyDown" Closing="Window_Closing"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:VoiScripterBoard.App.ViewModels"
+        xmlns:conv="clr-namespace:VoiScripterBoard.App.Converters"
+        xmlns:models="clr-namespace:VoiScripterBoard.Core.Models;assembly=VoiScripterBoard.Core"
+        Title="{Binding WindowTitle}" Width="1440" Height="900" MinWidth="960" MinHeight="600"
+        Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource FgBrush}"
+        FontFamily="{StaticResource UiFont}" FontSize="13"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+        d:DataContext="{d:DesignInstance vm:MainViewModel}"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d">
+    <Window.Resources>
+        <conv:PictureThumbConverter x:Key="PictureThumb" />
+        <conv:DurationConverter x:Key="Duration" />
+        <conv:AspectHeightConverter x:Key="AspectHeight" />
+        <conv:CanvasSizeLabelConverter x:Key="CanvasSizeLabel" />
+        <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+        <conv:BoolToVisibilityConverter x:Key="InvBoolToVis" Invert="True" />
+        <conv:EmptyToCollapsedConverter x:Key="EmptyToCollapsed" />
+        <conv:CountToVisibilityConverter x:Key="CountToVis" />
+        <conv:DirectionNotesConverter x:Key="DirectionNotes" />
+        <conv:CameraOverlayConverter x:Key="CameraOverlay" />
+
+        <!-- 台本ブロック（VoiScripter の台本ブロックと同じ見た目） -->
+        <DataTemplate x:Key="ScriptBlockTemplate" DataType="{x:Type vm:ScriptLineItem}">
+            <Grid Margin="0,0,0,6">
+                <!-- セリフ: 話者の色の枠・薄い背景・話者名バッジ -->
+                <Border x:Name="Dialogue" CornerRadius="10" Padding="10,8" BorderThickness="1.5"
+                        Background="{Binding BubbleBrush}" BorderBrush="{Binding AccentBrush}"
+                        Visibility="{Binding IsDirection, Converter={StaticResource InvBoolToVis}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <Border HorizontalAlignment="Left" CornerRadius="9" Padding="8,1,8,2" Margin="0,0,0,4"
+                                    Background="{Binding BadgeBrush}">
+                                <TextBlock Text="{Binding Speaker}" Foreground="{Binding BadgeTextBrush}" FontSize="11.5" FontWeight="Bold" />
+                            </Border>
+                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13.5" LineHeight="21" />
+                        </StackPanel>
+                        <Border Grid.Column="1" VerticalAlignment="Top" CornerRadius="6" Padding="6,1" Margin="8,0,0,0"
+                                Background="{DynamicResource PrimaryTintBrush}"
+                                Visibility="{Binding UsedLabel, Converter={StaticResource EmptyToCollapsed}}">
+                            <TextBlock Text="{Binding UsedLabel}" Foreground="{DynamicResource PrimaryTextBrush}" FontSize="11" FontWeight="Bold" />
+                        </Border>
+                    </Grid>
+                </Border>
+                <!-- ト書き: フィールド面＋「ト」アバター -->
+                <Border x:Name="Direction" CornerRadius="10" Padding="10,8" Background="{DynamicResource FieldBrush}"
+                        Visibility="{Binding IsDirection, Converter={StaticResource BoolToVis}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Width="22" Height="22" CornerRadius="11" VerticalAlignment="Top" Margin="0,0,8,0"
+                                Background="{DynamicResource TogakiButtonBrush}">
+                            <TextBlock Text="ト" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TogakiButtonFgBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" FontSize="13.5" LineHeight="21"
+                                   Foreground="{DynamicResource FgSubBrush}" />
+                        <Border Grid.Column="2" VerticalAlignment="Top" CornerRadius="6" Padding="6,1" Margin="8,0,0,0"
+                                Background="{DynamicResource PrimaryTintBrush}"
+                                Visibility="{Binding UsedLabel, Converter={StaticResource EmptyToCollapsed}}">
+                            <TextBlock Text="{Binding UsedLabel}" Foreground="{DynamicResource PrimaryTextBrush}" FontSize="11" FontWeight="Bold" />
+                        </Border>
+                    </Grid>
+                </Border>
+            </Grid>
+            <DataTemplate.Triggers>
+                <!-- カットに使った行は薄く表示する -->
+                <DataTrigger Binding="{Binding IsUsed}" Value="True">
+                    <Setter TargetName="Dialogue" Property="Opacity" Value="0.55" />
+                    <Setter TargetName="Direction" Property="Opacity" Value="0.55" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <ContextMenu x:Key="CutRowMenu">
+            <MenuItem Header="上へ移動" Click="MoveCutUp_Click" InputGestureText="Alt+↑" />
+            <MenuItem Header="下へ移動" Click="MoveCutDown_Click" InputGestureText="Alt+↓" />
+            <Separator />
+            <MenuItem Header="後ろに空のカットを挿入" Click="InsertEmptyCut_Click" />
+            <MenuItem Header="次のカットと結合" Click="MergeCut_Click" />
+            <Separator />
+            <MenuItem Header="絵を描く…" Click="EditPictureMenu_Click" />
+            <MenuItem Header="カメラと場面転換…" Click="EditDirectionMenu_Click" />
+            <MenuItem Header="このカットからプレビュー" Click="PreviewFromCut_Click" />
+            <MenuItem Header="音声をすべて外す" Click="ClearAudio_Click" />
+            <Separator />
+            <MenuItem Header="カットを削除" Click="DeleteCut_Click" InputGestureText="Ctrl+Del" />
+        </ContextMenu>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- ===== ヘッダー ===== -->
+        <Border Background="{DynamicResource PanelBrush}" Padding="16,10" BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,0,0,1">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource PrimaryBrush}" Margin="0,0,10,0">
+                        <TextBlock Text="絵" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource OnPrimaryBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Project.Name}" FontWeight="Bold" FontSize="14" />
+                        <TextBlock Text="{Binding ProjectFolder, TargetNullValue='未保存'}" Style="{StaticResource SubText}" FontSize="11" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="新規" Click="New_Click" Margin="0,0,6,0" ToolTip="新しい絵コンテ（Ctrl+N）" />
+                    <Button Content="開く" Click="Open_Click" Margin="0,0,6,0" ToolTip="プロジェクトフォルダを開く（Ctrl+O）" />
+                    <Button Content="保存" Click="Save_Click" Margin="0,0,6,0" ToolTip="保存（Ctrl+S）" />
+                    <Button Content="名前を付けて保存" Click="SaveAs_Click" Margin="0,0,14,0" />
+                    <Button Content="台本を読み込む" Style="{StaticResource PrimaryButton}" Click="ImportScript_Click" Margin="0,0,6,0"
+                            ToolTip="「話者,セリフ」形式の台本（VoiScripter の CSV / TXT 出力）。複数選ぶと1ファイル1シーンになります" />
+                    <Button Content="▶ プレビュー" Click="Preview_Click" Margin="0,0,6,0"
+                            ToolTip="カメラワーク・場面転換・音声を付けて再生（F5）" />
+                    <Button Content="書き出し…" Click="Export_Click" Margin="0,0,6,0"
+                            ToolTip="YMM4 プロジェクト（.ymmp）・カットの画像・絵コンテシート（PDF / PNG）" />
+                    <Button x:Name="MoreButton" Content="その他 ▾" Click="More_Click" Margin="0,0,6,0">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="VoiScripter のプロジェクト JSON を読み込む…" Click="ImportVoiScripterJson_Click" />
+                                <MenuItem Header="話者の色を読み込む（VoiScripter のキャラクター設定 CSV）…" Click="ImportCharacters_Click" />
+                                <Separator />
+                                <MenuItem x:Name="RecentMenu" Header="最近使ったプロジェクト" />
+                                <Separator />
+                                <MenuItem Header="ライト／ダークを切り替える" Click="ToggleTheme_Click" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ===== シーンタブ ===== -->
+        <Grid Grid.Row="1" Background="{DynamicResource TabBandBrush}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ListBox x:Name="SceneTabs" Style="{StaticResource SceneTabList}" Background="Transparent"
+                     ItemsSource="{Binding Project.Scenes}" SelectedItem="{Binding SelectedScene}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type models:Scene}">
+                        <TextBlock Text="{Binding Name}" />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+                <ListBox.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="シーン名を変更…" Click="RenameScene_Click" />
+                        <MenuItem Header="シーンを削除" Click="DeleteScene_Click" />
+                    </ContextMenu>
+                </ListBox.ContextMenu>
+            </ListBox>
+            <Button Grid.Column="1" Style="{StaticResource QuietButton}" Content="＋ 台本を追加" Margin="0,4,16,0"
+                    Click="ImportScript_Click" ToolTip="台本ファイルをシーンとして追加" />
+        </Grid>
+
+        <!-- ===== 本体: 台本ビュー ｜ 絵コンテ表 ===== -->
+        <Grid Grid.Row="2" x:Name="BodyGrid">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="ScriptColumn" Width="380" MinWidth="240" />
+                <ColumnDefinition Width="6" />
+                <ColumnDefinition Width="*" MinWidth="480" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 台本ビュー -->
+            <DockPanel Margin="16,12,4,0">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" LastChildFill="False">
+                    <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+                        <TextBlock Text="台本" Style="{StaticResource SectionLabel}" />
+                        <TextBlock Text="行を選んで（Shift/Ctrl で範囲・複数）カットにします" Style="{StaticResource SubText}" FontSize="11" />
+                    </StackPanel>
+                    <Button DockPanel.Dock="Right" Content="カットを作成" Style="{StaticResource PrimaryButton}"
+                            Click="CreateCut_Click" IsEnabled="{Binding HasScene}" ToolTip="選んだ行からカットを作る（Enter）" />
+                </DockPanel>
+                <Grid>
+                    <ListBox x:Name="ScriptList" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource PlainListItem}"
+                             ItemsSource="{Binding ScriptItems}" ItemTemplate="{StaticResource ScriptBlockTemplate}"
+                             SelectionMode="Extended" KeyDown="ScriptList_KeyDown" Padding="0,0,8,16">
+                        <ListBox.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="選んだ行からカットを作成" Click="CreateCut_Click" InputGestureText="Enter" />
+                                <MenuItem Header="未使用の行を順にすべてカットにする（1行1カット）" Click="CreateCutsForUnused_Click" />
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
+                    </ListBox>
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24"
+                                Visibility="{Binding ScriptItems.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}">
+                        <TextBlock Text="台本がまだありません" HorizontalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource FgSubBrush}" />
+                        <TextBlock Text="「台本を読み込む」から VoiScripter で出力した&#x0a;CSV / TXT（話者,セリフ）を選んでください"
+                                   TextAlignment="Center" Style="{StaticResource SubText}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Grid>
+            </DockPanel>
+
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" Cursor="SizeWE">
+                <GridSplitter.Template>
+                    <ControlTemplate TargetType="GridSplitter">
+                        <Border Background="Transparent">
+                            <Rectangle Width="1" Fill="{DynamicResource HairlineBrush}" HorizontalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </GridSplitter.Template>
+            </GridSplitter>
+
+            <!-- 絵コンテ表 -->
+            <DockPanel Grid.Column="2" Margin="4,12,16,0">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" LastChildFill="False">
+                    <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+                        <TextBlock Text="絵コンテ" Style="{StaticResource SectionLabel}" />
+                        <TextBlock Text="列の幅はヘッダーの境界をドラッグして変えられます" Style="{StaticResource SubText}" FontSize="11" />
+                    </StackPanel>
+                    <Button DockPanel.Dock="Right" Content="＋ 空のカット" Click="InsertEmptyCut_Click" IsEnabled="{Binding HasScene}" />
+                </DockPanel>
+
+                <Border CornerRadius="12" Background="{DynamicResource BlockBrush}" BorderBrush="{DynamicResource HairlineBrush}"
+                        BorderThickness="1" ClipToBounds="True" Margin="0,0,0,12">
+                    <Grid>
+                        <DataGrid x:Name="CutGrid" Style="{StaticResource StoryboardGrid}"
+                                  ColumnHeaderStyle="{StaticResource StoryboardHeader}"
+                                  RowStyle="{StaticResource StoryboardRow}" CellStyle="{StaticResource StoryboardCell}"
+                                  ItemsSource="{Binding SelectedScene.Cuts}" SelectedItem="{Binding SelectedCut}"
+                                  AllowDrop="True" DragOver="CutGrid_DragOver" Drop="CutGrid_Drop"
+                                  PreviewKeyDown="CutGrid_PreviewKeyDown" ContextMenu="{StaticResource CutRowMenu}">
+                            <DataGrid.Columns>
+                                <!-- CUT -->
+                                <DataGridTemplateColumn Header="CUT" Width="76" MinWidth="56">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate DataType="{x:Type models:Cut}">
+                                            <StackPanel>
+                                                <Border Background="Transparent" Cursor="SizeAll" ToolTip="ドラッグで並べ替え"
+                                                        PreviewMouseLeftButtonDown="DragHandle_MouseDown" PreviewMouseMove="DragHandle_MouseMove">
+                                                    <StackPanel>
+                                                        <TextBlock Text="⋮⋮" Foreground="{DynamicResource FgFaintBrush}" FontSize="11" />
+                                                        <TextBlock FontSize="20" FontWeight="Bold">
+                                                            <Run Text="{Binding Number, Mode=OneWay}" />
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </Border>
+                                                <TextBlock FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap" Margin="0,4,0,0">
+                                                    <TextBlock.Text>
+                                                        <MultiBinding Converter="{StaticResource DirectionNotes}">
+                                                            <Binding Path="." />
+                                                            <Binding Path="Camera" />
+                                                            <Binding Path="Transition" />
+                                                            <Binding Path="Picture.CanvasWidth" />
+                                                        </MultiBinding>
+                                                    </TextBlock.Text>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+
+                                <!-- PICTURE（16:9。列幅に合わせて拡縮） -->
+                                <DataGridTemplateColumn Header="PICTURE" Width="320" MinWidth="160">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate DataType="{x:Type models:Cut}">
+                                            <Border x:Name="Paper" Background="White" CornerRadius="4" Cursor="Hand"
+                                                    Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource AspectHeight}}"
+                                                    BorderBrush="{DynamicResource ButtonBorderBrush}" BorderThickness="1"
+                                                    MouseLeftButtonUp="Picture_Click" ToolTip="クリックして絵を描く">
+                                                <Grid ClipToBounds="True">
+                                                    <Image Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality">
+                                                        <Image.Source>
+                                                            <MultiBinding Converter="{StaticResource PictureThumb}">
+                                                                <Binding Path="Picture.FlatFile" />
+                                                                <Binding Path="Picture.Revision" />
+                                                                <Binding Path="DataContext.WorkingFolder" RelativeSource="{RelativeSource AncestorType=DataGrid}" />
+                                                            </MultiBinding>
+                                                        </Image.Source>
+                                                    </Image>
+                                                    <Image Stretch="Uniform" IsHitTestVisible="False">
+                                                        <Image.Source>
+                                                            <MultiBinding Converter="{StaticResource CameraOverlay}">
+                                                                <Binding Path="Camera" />
+                                                                <Binding Path="Picture.CanvasWidth" />
+                                                                <Binding Path="Picture.CanvasHeight" />
+                                                            </MultiBinding>
+                                                        </Image.Source>
+                                                    </Image>
+                                                    <Button Content="カメラ・転換" Style="{StaticResource SmallButton}" FontSize="11" Padding="7,1"
+                                                            HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4" Opacity="0.92"
+                                                            Click="EditDirection_Click" ToolTip="カメラワーク（パン・ズーム）と場面転換（フェード・クロスフェード）" />
+                                                    <TextBlock Text="クリックして描く" Foreground="#8F8A84" FontSize="12"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                               Visibility="{Binding Picture.IsEmpty, Converter={StaticResource BoolToVis}}" />
+                                                    <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="4" CornerRadius="4" Padding="5,1"
+                                                            Background="#99000000">
+                                                        <Border.Visibility>
+                                                            <MultiBinding Converter="{StaticResource CanvasSizeLabel}" ConverterParameter="visibility">
+                                                                <Binding Path="Picture.CanvasWidth" />
+                                                                <Binding Path="Picture.CanvasHeight" />
+                                                            </MultiBinding>
+                                                        </Border.Visibility>
+                                                        <TextBlock Foreground="White" FontSize="10.5">
+                                                            <TextBlock.Text>
+                                                                <MultiBinding Converter="{StaticResource CanvasSizeLabel}">
+                                                                    <Binding Path="Picture.CanvasWidth" />
+                                                                    <Binding Path="Picture.CanvasHeight" />
+                                                                </MultiBinding>
+                                                            </TextBlock.Text>
+                                                        </TextBlock>
+                                                    </Border>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+
+                                <!-- ACTION（ト書き） -->
+                                <DataGridTemplateColumn Header="ACTION" Width="*" MinWidth="120">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate DataType="{x:Type models:Cut}">
+                                            <TextBox Style="{StaticResource CellTextBox}" Foreground="{DynamicResource FgSubBrush}"
+                                                     Text="{Binding ActionText, UpdateSourceTrigger=PropertyChanged}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+
+                                <!-- DIALOGUE（話者「セリフ」） -->
+                                <DataGridTemplateColumn Header="DIALOGUE" Width="1.3*" MinWidth="140">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate DataType="{x:Type models:Cut}">
+                                            <TextBox Style="{StaticResource CellTextBox}"
+                                                     Text="{Binding DialogueText, UpdateSourceTrigger=PropertyChanged}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+
+                                <!-- TIME（音声のドロップで長さを決める） -->
+                                <DataGridTemplateColumn Header="TIME" Width="190" MinWidth="150">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate DataType="{x:Type models:Cut}">
+                                            <Border CornerRadius="8" Padding="8,6" Background="{DynamicResource WellBrush}" AllowDrop="True"
+                                                    DragEnter="Time_DragOver" DragOver="Time_DragOver" Drop="Time_Drop"
+                                                    ToolTip="音声ファイルをここへドロップ（複数可）">
+                                                <StackPanel>
+                                                    <TextBlock FontSize="18" FontWeight="Bold"
+                                                               Text="{Binding Time.TotalMs, Converter={StaticResource Duration}}" />
+                                                    <ItemsControl ItemsSource="{Binding Time.Clips}" Margin="0,2,0,2">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate DataType="{x:Type models:AudioClip}">
+                                                                <DockPanel Margin="0,1">
+                                                                    <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Padding="3,0"
+                                                                            Content="×" FontSize="11" Click="RemoveClip_Click" ToolTip="この音声を外す" />
+                                                                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource SubText}" FontSize="11" Margin="4,0"
+                                                                               Text="{Binding DurationMs, Converter={StaticResource Duration}}" />
+                                                                    <TextBlock Text="{Binding FileName}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                                                               ToolTip="{Binding Path}" Foreground="{DynamicResource FgSubBrush}" />
+                                                                </DockPanel>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                    <TextBlock Text="音声をドロップ" Style="{StaticResource SubText}" FontSize="11"
+                                                               Visibility="{Binding Time.Clips.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}" />
+                                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0"
+                                                                Visibility="{Binding Time.Clips.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}">
+                                                        <TextBlock Text="長さ" Style="{StaticResource SubText}" FontSize="11" VerticalAlignment="Center" Width="30" />
+                                                        <TextBox Width="58" Padding="3,1" FontSize="11.5"
+                                                                 Text="{Binding Time.ManualDurationMs, UpdateSourceTrigger=LostFocus}" />
+                                                        <TextBlock Text="ms" Style="{StaticResource SubText}" FontSize="11" VerticalAlignment="Center" Margin="4,0,0,0" />
+                                                    </StackPanel>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0"
+                                                                Visibility="{Binding Time.Clips.Count, Converter={StaticResource CountToVis}}">
+                                                        <TextBlock Text="無音" Style="{StaticResource SubText}" FontSize="11" VerticalAlignment="Center" Width="30"
+                                                                   ToolTip="セリフ（音声）ごとのあとに入れる無音" />
+                                                        <TextBox Width="58" Padding="3,1" FontSize="11.5"
+                                                                 Text="{Binding Time.SilenceGapMs, UpdateSourceTrigger=LostFocus}" />
+                                                        <TextBlock Text="ms" Style="{StaticResource SubText}" FontSize="11" VerticalAlignment="Center" Margin="4,0,0,0" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"
+                                    Visibility="{Binding SelectedScene.Cuts.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert, FallbackValue=Visible}">
+                            <TextBlock Text="カットがまだありません" HorizontalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource FgSubBrush}" />
+                            <TextBlock Text="左の台本でセリフやト書きを選んで「カットを作成」" Style="{StaticResource SubText}" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </DockPanel>
+        </Grid>
+
+        <!-- ===== フッター ===== -->
+        <Border Grid.Row="3" Background="{DynamicResource PanelBrush}" Padding="16,6" BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,1,0,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <TextBlock Text="{Binding SceneTotalText}" Style="{StaticResource SubText}" Margin="0,0,16,0" />
+                    <TextBlock Text="{Binding ProjectTotalText}" FontWeight="Bold" FontSize="12" />
+                </StackPanel>
+                <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource SubText}" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

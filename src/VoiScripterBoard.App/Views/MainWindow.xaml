@@ -306,8 +306,8 @@
                         <ListBox.ContextMenu>
                             <ContextMenu x:Name="ScriptMenu">
                                 <MenuItem Header="選んだ行からカットを作成" Click="CreateCut_Click" InputGestureText="Enter" />
-                                <MenuItem Header="選んでいるカットの DIALOGUE にセリフを追加" Click="AppendToCut_Click" InputGestureText="Shift+Enter" />
-                                <MenuItem Header="未使用の行を順にすべてカットにする（1行1カット）" Click="CreateCutsForUnused_Click" />
+                                <MenuItem Header="選択中のカットにセリフを追加" Click="AppendToCut_Click" InputGestureText="Shift+Enter" />
+                                <MenuItem Header="1行1カットとしてカットをすべて作成" Click="CreateCutsForUnused_Click" />
                                 <Separator />
                                 <MenuItem x:Name="AddLineMenu" Header="セリフを追加（選んだ行の下）" />
                                 <MenuItem x:Name="AddSameSpeakerMenu" Header="同じ話者で行を足す" Click="AddSameSpeaker_Click" InputGestureText="Ctrl+Enter" />

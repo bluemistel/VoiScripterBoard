@@ -131,4 +131,31 @@ public class PaintSmokeTests
             Directory.Delete(dir, true);
         }
     }
+
+    [Fact]
+    public void Resize_with_offset_moves_and_crops()
+    {
+        using var doc = PaintDocument.CreateBlank(100, 50);
+        var surface = doc.ActiveLayer!.Surface;
+        surface.WriteBgra(new Int32Rect(10, 10, 1, 1), [0, 0, 255, 255], 4);   // 赤い点 (10,10)
+
+        // 左に 30、上に 20 広げる → 点は (40,30) へ
+        doc.ResizeWithOffset(130, 70, 30, 20);
+        Assert.Equal((130, 70), (doc.Width, doc.Height));
+        Assert.Equal(255, Pixel(doc, 40, 30)[2]);
+        Assert.Equal(0, Pixel(doc, 10, 10)[3]);
+
+        // 左を 35 削る → 点は (5,30)。さらに 10 削ると点は落ちる
+        doc.ResizeWithOffset(95, 70, -35, 0);
+        Assert.Equal(255, Pixel(doc, 5, 30)[2]);
+        doc.ResizeWithOffset(85, 70, -10, 0);
+        Assert.Equal(0, OpaquePixels(doc.ActiveLayer!));
+    }
+
+    private static byte[] Pixel(PaintDocument doc, int x, int y)
+    {
+        var px = new byte[4];
+        doc.ActiveLayer!.Surface.ReadBgra(new Int32Rect(x, y, 1, 1), px, 4);
+        return px;
+    }
 }

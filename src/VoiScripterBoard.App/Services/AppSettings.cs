@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using VoiScripterBoard.Core.Export;
 using VoiScripterBoard.Core.Models;
 
 namespace VoiScripterBoard.App.Services;
@@ -20,9 +21,20 @@ public sealed class AppSettings
     /// <summary>ト書きとして扱う話者名。</summary>
     public List<string> DirectionSpeakerNames { get; set; } = ["ト書き"];
 
+    /// <summary>台詞（音声）ごとの余韻（ミリ秒）。カットごとに変えていなければこの値を使う。</summary>
     public int DefaultSilenceGapMs { get; set; } = CutTime.DefaultSilenceGapMs;
 
+    /// <summary>0.4.0 まで使っていた、音声がないカットの長さ。0.5.0 からは台詞の数 × <see cref="LineWaitMs"/>。</summary>
     public int DefaultManualDurationMs { get; set; } = CutTime.DefaultManualDurationMs;
+
+    /// <summary>音声のない台詞1つあたりの待ち時間（ミリ秒）。</summary>
+    public int LineWaitMs { get; set; } = TimingDefaults.DefaultLineWaitMs;
+
+    /// <summary>字幕の見た目（プレビュー・動画・ymmp）。</summary>
+    public SubtitleStyle Subtitle { get; set; } = new();
+
+    /// <summary>カットの長さの計算に使う値。</summary>
+    public TimingDefaults CreateTiming() => new(Math.Max(0, LineWaitMs), Math.Max(0, DefaultSilenceGapMs));
 
     public List<string> RecentProjects { get; set; } = [];
 
@@ -34,7 +46,23 @@ public sealed class AppSettings
 
     public string? PaintBrushName { get; set; }
     public double PaintBrushSize { get; set; } = 3;
+    /// <summary>ブラシごとの太さ（ブラシ名 → 半径 px）。</summary>
+    public Dictionary<string, double> PaintBrushSizes { get; set; } = [];
+    /// <summary>筆圧で太さを変える強さ（0〜1）。</summary>
+    public double PaintPressureSize { get; set; } = 0.6;
     public string PaintColor { get; set; } = "#2B2B2B";
+    /// <summary>ブラシ一覧の並び（ブラシ名）。ドラッグで並べ替えた順。</summary>
+    public List<string> PaintBrushOrder { get; set; } = [];
+    /// <summary>ペン系・ブラシ系を変えたブラシ（ブラシ名 → "Pen" / "Brush"）。</summary>
+    public Dictionary<string, string> PaintBrushKinds { get; set; } = [];
+    /// <summary>P キーで選ぶ、最後に使ったペン系のブラシ。</summary>
+    public string? PaintLastPen { get; set; }
+    /// <summary>B キーで選ぶ、最後に使ったブラシ系のブラシ。</summary>
+    public string? PaintLastBrush { get; set; }
+    /// <summary>消しゴムの道具で使うブラシの形。</summary>
+    public string? PaintEraserName { get; set; }
+    /// <summary>消しゴム（軟らかい・硬い）ごとの「筆圧で太さを変える」。ブラシは PaintPressureSize。</summary>
+    public Dictionary<string, double> PaintEraserPressures { get; set; } = [];
 
     /// <summary>前回の書き出し形式（ExportFormat の名前）。</summary>
     public string ExportFormat { get; set; } = "Ymmp";
@@ -42,6 +70,12 @@ public sealed class AppSettings
     public bool YmmpSubtitles { get; set; } = true;
     public bool YmmpSubtitleWithoutSpeaker { get; set; } = true;
     public string? LastExportFolder { get; set; }
+
+    /// <summary>前回「音声フォルダから割り当て」で選んだフォルダ。</summary>
+    public string? LastVoiceFolder { get; set; }
+
+    /// <summary>音声フォルダのサブフォルダも探す。</summary>
+    public bool VoiceIncludeSubfolders { get; set; } = true;
     public bool VideoSubtitles { get; set; } = true;
 
     /// <summary>ffmpeg.exe の場所。空なら PATH から探す。</summary>

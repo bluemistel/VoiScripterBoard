@@ -13,9 +13,21 @@ public enum ExportFormat
     SheetPdf,
     SheetPng,
     Video,
+    Script,
+    Package,
 }
 
-public sealed record ExportRequest(ExportFormat Format, IReadOnlyList<Scene> Scenes, YmmpExportOptions YmmpOptions, bool VideoSubtitles);
+/// <summary>台本として書き出すときの元。</summary>
+public enum ScriptExportSource
+{
+    /// <summary>台本の欄で選んでいる台本。</summary>
+    CurrentScript,
+    /// <summary>選んだシーンのカットの DIALOGUE の順。</summary>
+    CutOrder,
+}
+
+public sealed record ExportRequest(ExportFormat Format, IReadOnlyList<Scene> Scenes, YmmpExportOptions YmmpOptions, bool VideoSubtitles,
+    ScriptExportSource ScriptSource = ScriptExportSource.CurrentScript, bool ScriptIncludeAction = false, Cut? SingleCut = null);
 
 /// <summary>書き出しの設定（形式・対象シーン・YMM4 の設定）。</summary>
 public static class ExportDialog
@@ -27,9 +39,11 @@ public static class ExportDialog
         (ExportFormat.CutImages, "カットの画像（PNG）", "1カット1枚。動画サイズで、カメラ枠の中を書き出します"),
         (ExportFormat.SheetPdf, "絵コンテシート（PDF）", "A4 縦・1ページ5カットの用紙形式"),
         (ExportFormat.SheetPng, "絵コンテシート（PNG）", "PDF と同じ用紙を1ページ1枚の画像で"),
+        (ExportFormat.Script, "台本（CSV / TXT）", "「話者,セリフ」形式。VoiScripter で読み込めます"),
+        (ExportFormat.Package, "VoiScripter 用の絵コンテ（.vsbx）", "台本とカットの絵。VoiScripter のストーリーボードに差し込めます"),
     ];
 
-    public static ExportRequest? Show(Window owner, StoryboardProject project, Scene? currentScene, AppSettings settings)
+    public static ExportRequest? Show(Window owner, StoryboardProject project, Scene? currentScene, AppSettings settings, ScriptBook? currentScript = null, Cut? currentCut = null)
     {
         var res = Application.Current;
         Style Res(string key) => (Style)res.FindResource(key);
@@ -55,7 +69,7 @@ public static class ExportDialog
         {
             var box = new CheckBox
             {
-                Content = $"{scene.Name}（{scene.Cuts.Count} カット・{CutTiming.Format(scene.Cuts.Sum(c => c.Time.TotalMs))}）",
+                Content = $"{scene.Name}（{scene.Cuts.Count} カット・{CutTiming.Format(scene.Cuts.Sum(c => c.TotalMs))}）",
                 IsChecked = true,
                 Margin = new Thickness(0, 0, 0, 4),
                 IsEnabled = scene.Cuts.Count > 0,
@@ -71,11 +85,23 @@ public static class ExportDialog
         currentButton.Click += (_, _) => { foreach (var (s, b) in sceneChecks) b.IsChecked = s == currentScene && s.Cuts.Count > 0; };
         var sceneButtons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 14), Children = { allButton, currentButton } };
 
+        // 対象: シーンを選ぶか、表で選んでいるカットだけか
+        var cutScene = currentCut is null ? null : project.Scenes.FirstOrDefault(s => s.Cuts.Contains(currentCut));
+        var byScene = new RadioButton { GroupName = "target", Content = "シーンを選ぶ", IsChecked = true, Margin = new Thickness(0, 0, 18, 0) };
+        var byCut = new RadioButton
+        {
+            GroupName = "target",
+            Content = currentCut is null ? "選んでいるカットだけ" : $"選んでいるカット C{currentCut.Number} だけ",
+            IsEnabled = cutScene is not null,
+            ToolTip = cutScene is null ? "絵コンテの表でカットを選ぶと使えます" : $"{cutScene.Name} のカット {currentCut!.Number}",
+        };
+        var targetRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8), Children = { byScene, byCut } };
+
         // ---- YMM4 の設定 ----
         var joined = new RadioButton { GroupName = "timeline", Content = "1本のタイムラインにつなげる", IsChecked = !settings.YmmpPerScene, Margin = new Thickness(0, 0, 0, 4) };
         var perScene = new RadioButton { GroupName = "timeline", Content = "シーンごとにタイムラインを分ける", IsChecked = settings.YmmpPerScene, Margin = new Thickness(0, 0, 0, 8) };
         var subtitles = new CheckBox { Content = "DIALOGUE を字幕にする", IsChecked = settings.YmmpSubtitles, Margin = new Thickness(0, 0, 0, 4) };
-        var noSpeaker = new CheckBox { Content = "字幕から話者名を外す（ずんだもん「…」→ …）", IsChecked = settings.YmmpSubtitleWithoutSpeaker, Margin = new Thickness(20, 0, 0, 0) };
+        var noSpeaker = new CheckBox { Content = "字幕から話者名を外す", ToolTip = "ずんだもん「…」→ …", IsChecked = settings.YmmpSubtitleWithoutSpeaker, Margin = new Thickness(20, 0, 0, 0) };
         noSpeaker.SetBinding(UIElement.IsEnabledProperty, new System.Windows.Data.Binding(nameof(CheckBox.IsChecked)) { Source = subtitles });
         var ymmpPanel = new StackPanel { Margin = new Thickness(0, 0, 0, 4) };
         ymmpPanel.Children.Add(Heading("YMM4 の設定"));
@@ -103,22 +129,52 @@ public static class ExportDialog
             Style = Res("SubText"), FontSize = 11, Margin = new Thickness(0, 8, 0, 0),
         });
 
+        // ---- 台本の設定 ----
+        var hasScript = currentScript is { Lines.Count: > 0 };
+        var fromScript = new RadioButton
+        {
+            GroupName = "scriptSource", Content = hasScript ? $"今の台本（{currentScript!.Name}・{currentScript.Lines.Count} 行）" : "今の台本",
+            IsChecked = hasScript, IsEnabled = hasScript, Margin = new Thickness(0, 0, 0, 4),
+        };
+        var fromCuts = new RadioButton { GroupName = "scriptSource", Content = "選んだシーンのカットの順", IsChecked = !hasScript, Margin = new Thickness(0, 0, 0, 4),
+            ToolTip = "カットの DIALOGUE を上から順に台本の行にします" };
+        var withAction = new CheckBox { Content = "ACTION をト書きとして入れる", Margin = new Thickness(20, 0, 0, 0) };
+        withAction.SetBinding(UIElement.IsEnabledProperty, new System.Windows.Data.Binding(nameof(RadioButton.IsChecked)) { Source = fromCuts });
+        var scriptPanel = new StackPanel { Margin = new Thickness(0, 0, 0, 4) };
+        scriptPanel.Children.Add(Heading("台本の元"));
+        scriptPanel.Children.Add(fromScript);
+        scriptPanel.Children.Add(fromCuts);
+        scriptPanel.Children.Add(withAction);
+        var sceneHeading = Heading("対象");
+
         void UpdateVisibility()
         {
+            var isScript = formatButtons[ExportFormat.Script].IsChecked == true;
+            scriptPanel.Visibility = isScript ? Visibility.Visible : Visibility.Collapsed;
+            var showScenes = !isScript || fromCuts.IsChecked == true;
+            foreach (var e in new UIElement[] { sceneHeading, targetRow }) e.Visibility = showScenes ? Visibility.Visible : Visibility.Collapsed;
+            var showList = showScenes && byScene.IsChecked == true;
+            foreach (var e in new UIElement[] { sceneScroll, sceneButtons }) e.Visibility = showList ? Visibility.Visible : Visibility.Collapsed;
             ymmpPanel.Visibility = formatButtons[ExportFormat.Ymmp].IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
             videoPanel.Visibility = formatButtons[ExportFormat.Video].IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         }
         foreach (var rb in formatButtons.Values) rb.Checked += (_, _) => UpdateVisibility();
+        fromScript.Checked += (_, _) => UpdateVisibility();
+        fromCuts.Checked += (_, _) => UpdateVisibility();
+        byScene.Checked += (_, _) => UpdateVisibility();
+        byCut.Checked += (_, _) => UpdateVisibility();
         UpdateVisibility();
 
-        var ok = new Button { Content = "書き出す…", IsDefault = true, MinWidth = 90, Margin = new Thickness(0, 0, 8, 0), Style = Res("PrimaryButton") };
+        var ok = new Button { Content = "書き出し", IsDefault = true, MinWidth = 90, Margin = new Thickness(0, 0, 8, 0), Style = Res("PrimaryButton") };
         var cancel = new Button { Content = "キャンセル", IsCancel = true, MinWidth = 80 };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0), Children = { ok, cancel } };
 
         var panel = new StackPanel { Margin = new Thickness(20), MinWidth = 420 };
         panel.Children.Add(Heading("書き出す形式"));
         panel.Children.Add(formatPanel);
-        panel.Children.Add(Heading("対象のシーン"));
+        panel.Children.Add(scriptPanel);
+        panel.Children.Add(sceneHeading);
+        panel.Children.Add(targetRow);
         panel.Children.Add(sceneScroll);
         panel.Children.Add(sceneButtons);
         panel.Children.Add(ymmpPanel);
@@ -140,7 +196,8 @@ public static class ExportDialog
         window.SetResourceReference(Window.ForegroundProperty, "FgBrush");
         ok.Click += (_, _) =>
         {
-            if (!sceneChecks.Any(x => x.Box.IsChecked == true))
+            var scriptOnly = formatButtons[ExportFormat.Script].IsChecked == true && fromScript.IsChecked == true;
+            if (!scriptOnly && byScene.IsChecked == true && !sceneChecks.Any(x => x.Box.IsChecked == true))
             {
                 MessageBox.Show(window, "書き出すシーンを選んでください（カットがあるシーンだけ選べます）。", "書き出し");
                 return;
@@ -161,9 +218,16 @@ public static class ExportDialog
             TimelineMode = settings.YmmpPerScene ? YmmpTimelineMode.PerScene : YmmpTimelineMode.Joined,
             IncludeSubtitles = settings.YmmpSubtitles,
             SubtitleWithoutSpeaker = settings.YmmpSubtitleWithoutSpeaker,
+            Style = settings.Subtitle.Clone(),
+            SpeakerColors = new Dictionary<string, string>(project.SpeakerColors),
         };
-        var scenes = sceneChecks.Where(x => x.Box.IsChecked == true).Select(x => x.Scene).ToList();
-        return new ExportRequest(selectedFormat, scenes, options, settings.VideoSubtitles);
+        var single = byCut.IsChecked == true && cutScene is not null ? currentCut : null;
+        // カットだけのときは、そのカットだけを入れた仮のシーンにする（元のシーンは変えない）
+        var scenes = single is not null
+            ? [new Scene { Name = cutScene!.Name, Cuts = [single] }]
+            : sceneChecks.Where(x => x.Box.IsChecked == true).Select(x => x.Scene).ToList();
+        var source = fromScript.IsChecked == true ? ScriptExportSource.CurrentScript : ScriptExportSource.CutOrder;
+        return new ExportRequest(selectedFormat, scenes, options, settings.VideoSubtitles, source, withAction.IsChecked == true, single);
     }
 
     private static TextBlock Heading(string text) => new() { Text = text, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) };

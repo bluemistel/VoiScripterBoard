@@ -17,7 +17,16 @@ public sealed class MyPaintBrush : IDisposable
         if (_handle == IntPtr.Zero) throw new OutOfMemoryException("ブラシを作れませんでした。");
     }
 
-    public bool Load(string mybJson) => NativeMethods.vsb_brush_load(Handle, mybJson) != 0;
+    /// <summary>
+    /// プリセットを読み込む。libmypaint はプリセットに書かれていない設定を前のブラシのまま残すので、
+    /// 先に既定値へ戻してから読み込む（前に使ったブラシの「ぼかし」「透明部分を保護」などが残って
+    /// 鉛筆が描けなくなるのを防ぐ）。
+    /// </summary>
+    public bool Load(string mybJson)
+    {
+        LoadDefaults();
+        return NativeMethods.vsb_brush_load(Handle, mybJson) != 0;
+    }
 
     public void LoadDefaults() => NativeMethods.vsb_brush_load_defaults(Handle);
 

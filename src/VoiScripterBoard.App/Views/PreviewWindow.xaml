@@ -13,7 +13,7 @@
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
                     <TextBlock Text="範囲" VerticalAlignment="Center" Margin="0,0,8,0" />
                     <ComboBox x:Name="SceneBox" MinWidth="200" SelectionChanged="SceneBox_SelectionChanged" />
-                    <CheckBox x:Name="SubtitleCheck" Content="字幕（DIALOGUE）" IsChecked="True" VerticalAlignment="Center" Margin="16,0,0,0"
+                    <CheckBox x:Name="SubtitleCheck" Content="字幕" ToolTip="DIALOGUE を字幕で出す" IsChecked="True" VerticalAlignment="Center" Margin="16,0,0,0"
                               Checked="Subtitle_Changed" Unchecked="Subtitle_Changed" />
                 </StackPanel>
                 <TextBlock x:Name="CutLabel" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="Bold" />

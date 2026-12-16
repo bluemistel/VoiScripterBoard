@@ -8,27 +8,34 @@ public readonly record struct CanvasSizeResult(int Width, int Height, double Anc
 
 /// <summary>
 /// キャンバスサイズの変更。横長・縦長にするとパン用の絵になる。
-/// 元の絵をどこに寄せるか（アンカー）を3×3で選ぶ。
+/// 元の絵をどこに寄せるか（アンカー）を3×3で選ぶ。キャンバスの端のドラッグでも変えられる。
 /// </summary>
 public static class CanvasSizeDialog
 {
-    private static readonly (string Label, int W, int H)[] Presets =
+    /// <summary>よく使う大きさ（画面の何倍か）。よく使う 1.25 倍を先にする。</summary>
+    private static readonly (string Label, double X, double Y)[] Presets =
     [
-        ("16:9（1920×1080）", 1920, 1080),
-        ("横パン 2画面分（3840×1080）", 3840, 1080),
-        ("横パン 1.5画面分（2880×1080）", 2880, 1080),
-        ("縦パン 2画面分（1920×2160）", 1920, 2160),
-        ("ズーム用 1.5倍（2880×1620）", 2880, 1620),
+        ("ズーム用 1.25倍", 1.25, 1.25),
+        ("横パン 1.25画面", 1.25, 1),
+        ("縦パン 1.25画面", 1, 1.25),
+        ("横パン 1.5画面", 1.5, 1),
+        ("横パン 2画面", 2, 1),
+        ("縦パン 2画面", 1, 2),
+        ("画面と同じ", 1, 1),
     ];
 
-    public static CanvasSizeResult? Show(Window owner, int currentWidth, int currentHeight)
+    /// <param name="screenWidth">画面（プロジェクトの動画）の幅。よく使う大きさはこの倍率で出す。</param>
+    public static CanvasSizeResult? Show(Window owner, int currentWidth, int currentHeight, int screenWidth = 1920, int screenHeight = 1080)
     {
         var width = new TextBox { Text = currentWidth.ToString(), Width = 90 };
         var height = new TextBox { Text = currentHeight.ToString(), Width = 90 };
 
         var presetPanel = new WrapPanel { Margin = new Thickness(0, 0, 0, 12), MaxWidth = 460 };
-        foreach (var (label, w, h) in Presets)
+        foreach (var (name, fx, fy) in Presets)
         {
+            var w = (int)Math.Round(screenWidth * fx);
+            var h = (int)Math.Round(screenHeight * fy);
+            var label = $"{name}（{w}×{h}）";
             var b = new Button { Content = label, Margin = new Thickness(0, 0, 6, 6), Style = (Style)Application.Current.FindResource("SmallButton") };
             b.Click += (_, _) => { width.Text = w.ToString(); height.Text = h.ToString(); };
             presetPanel.Children.Add(b);
@@ -69,6 +76,9 @@ public static class CanvasSizeDialog
         var panel = new StackPanel { Margin = new Thickness(20) };
         panel.Children.Add(new TextBlock { Text = "よく使うサイズ", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 6) });
         panel.Children.Add(presetPanel);
+        var tip = new TextBlock { Text = "キャンバスの端や角をドラッグしても変えられます（画面の 0.25 倍ごとに吸着）", FontSize = 12, Margin = new Thickness(0, -4, 0, 12) };
+        tip.SetResourceReference(TextBlock.ForegroundProperty, "FgSubBrush");
+        panel.Children.Add(tip);
         panel.Children.Add(sizeRow);
         panel.Children.Add(new TextBlock { Text = "元の絵を寄せる位置", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 6) });
         panel.Children.Add(anchorGrid);

@@ -12,7 +12,7 @@ public static class VideoExportWindow
 {
     /// <summary>書き出しが終われば true。中止や失敗なら false（失敗はここで知らせる）。</summary>
     public static bool Run(Window owner, PlaybackPlan plan, ProjectVideoSettings video, StoryboardExporter exporter,
-        string fontFamily, bool subtitles, string ffmpeg, string output)
+        SubtitleStyle? subtitles, IReadOnlyDictionary<string, string>? speakerColors, string ffmpeg, string output)
     {
         var res = Application.Current;
         var total = VideoExporter.TotalFrames(plan, Math.Max(1, video.Fps));
@@ -53,7 +53,7 @@ public static class VideoExportWindow
         {
             try
             {
-                VideoExporter.Export(plan, video, exporter.LoadCanvasImage, fontFamily, subtitles, ffmpeg, output, progress, cts.Token);
+                VideoExporter.Export(plan, video, exporter.LoadCanvasImage, subtitles, speakerColors, ffmpeg, output, progress, cts.Token);
             }
             catch (Exception ex)
             {

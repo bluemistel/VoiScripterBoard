@@ -59,7 +59,7 @@ public partial class PreviewWindow : Window
         var scene = (SceneBox.SelectedItem as ComboBoxItem)?.Tag as Scene;
         var cuts = scene is null ? _project.AllCuts() : scene.Cuts;
         _plan = PlaybackPlan.Build(cuts, new SubtitleOptions { Enabled = SubtitleCheck.IsChecked == true, WithoutSpeaker = App.Settings.YmmpSubtitleWithoutSpeaker });
-        View.Renderer = new FrameRenderer(_plan, _project.Video, Image, (FontFamily)FindResource("UiFont"), SubtitleCheck.IsChecked == true);
+        View.Renderer = new FrameRenderer(_plan, _project.Video, Image, SubtitleCheck.IsChecked == true ? App.Settings.Subtitle : null, _project.SpeakerColors);
         _updatingSlider = true;
         SeekSlider.Maximum = Math.Max(1, _plan.TotalMs);
         _updatingSlider = false;

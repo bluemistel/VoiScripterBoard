@@ -80,6 +80,37 @@ public sealed partial class PaintDocument : ObservableObject, IDisposable
         return doc;
     }
 
+    /// <summary>
+    /// 画像から新しい絵を作る。下に画像のレイヤー、上に描き込み用の空のレイヤーを置く。
+    /// 画像は width×height に縦横比を保って収める。
+    /// </summary>
+    public static PaintDocument FromImage(BitmapSource image, int width, int height, string imageLayerName)
+    {
+        var doc = new PaintDocument(width, height);
+        doc.AddImageLayer(imageLayerName, ImageImport.Fit(image, width, height));
+        doc.AddLayer("線画");
+        doc.IsDirty = false;
+        return doc;
+    }
+
+    /// <summary>画像を一番上のレイヤーとして足す。画素はキャンバスと同じ大きさで渡す。アンドゥ履歴には残さない。</summary>
+    public PaintLayer AddImageLayer(string name, ImageIo.PixelData pixels, double opacity = 1.0) =>
+        InsertImageLayer(Layers.Count, name, pixels, opacity);
+
+    /// <summary>画像のレイヤーを index（0 が一番下）に入れる。</summary>
+    public PaintLayer InsertImageLayer(int index, string name, ImageIo.PixelData pixels, double opacity = 1.0)
+    {
+        if (pixels.Width != Width || pixels.Height != Height)
+            throw new ArgumentException("画像の大きさがキャンバスと合っていません。", nameof(pixels));
+        var layer = new PaintLayer(name, Width, Height) { Opacity = Math.Clamp(opacity, 0, 1) };
+        layer.Surface.WriteBgra(new Int32Rect(0, 0, Width, Height), pixels.Pixels, pixels.Stride);
+        layer.RefreshAll();
+        Layers.Insert(Math.Clamp(index, 0, Layers.Count), layer);
+        ActiveLayer = layer;
+        IsDirty = true;
+        return layer;
+    }
+
     // ---------- ストローク ----------
 
     /// <summary>
@@ -90,6 +121,7 @@ public sealed partial class PaintDocument : ObservableObject, IDisposable
     public void BeginStroke(MyPaintBrush brush, float x, float y, float pressure = 0f, float xtilt = 0f, float ytilt = 0f)
     {
         if (ActiveLayer is null || !ActiveLayer.IsVisible) return;
+        CommitFloating();
         _strokeLayer = ActiveLayer;
         _strokeRect = Int32Rect.Empty;
         _strokeLayer.Surface.Backup();
@@ -122,20 +154,32 @@ public sealed partial class PaintDocument : ObservableObject, IDisposable
     public void Undo()
     {
         if (IsStroking) return;
+        // 動かしている途中なら、まず動かす前に戻す
+        if (IsFloating)
+        {
+            CancelFloating();
+            return;
+        }
         var e = History.TakeUndo();
-        if (e is null || !Layers.Contains(e.Layer)) return;
-        e.Layer.Surface.WriteRaw(e.Rect, e.Before);
-        e.Layer.Refresh(e.Rect);
+        if (e is null) return;
+        foreach (var part in e.Parts.Where(p => Layers.Contains(p.Layer)))
+        {
+            part.Layer.Surface.WriteRaw(part.Rect, part.Before);
+            part.Layer.Refresh(part.Rect);
+        }
         IsDirty = true;
     }
 
     public void Redo()
     {
-        if (IsStroking) return;
+        if (IsStroking || IsFloating) return;
         var e = History.TakeRedo();
-        if (e is null || !Layers.Contains(e.Layer)) return;
-        e.Layer.Surface.WriteRaw(e.Rect, e.After);
-        e.Layer.Refresh(e.Rect);
+        if (e is null) return;
+        foreach (var part in e.Parts.Where(p => Layers.Contains(p.Layer)))
+        {
+            part.Layer.Surface.WriteRaw(part.Rect, part.After);
+            part.Layer.Refresh(part.Rect);
+        }
         IsDirty = true;
     }
 
@@ -156,6 +200,7 @@ public sealed partial class PaintDocument : ObservableObject, IDisposable
         if (Layers.Count <= 1) return;
         var index = Layers.IndexOf(layer);
         if (index < 0) return;
+        if (Floating?.Layer == layer) CancelFloating();
         Layers.RemoveAt(index);
         History.RemoveLayer(layer);
         layer.Dispose();
@@ -175,14 +220,30 @@ public sealed partial class PaintDocument : ObservableObject, IDisposable
     /// <summary>レイヤーを透明に戻す（アンドゥできる）。</summary>
     public void ClearLayer(PaintLayer layer)
     {
+        CommitFloating();
+        History.Push(ClearWithUndo(layer));
+        IsDirty = true;
+    }
+
+    /// <summary>すべてのレイヤーを透明に戻す。レイヤーの数と名前はそのまま。1回のアンドゥで元に戻る。</summary>
+    public void ClearAllLayers()
+    {
+        if (Layers.Count == 0) return;
+        CommitFloating();
+        var parts = Layers.Select(ClearWithUndo).ToList();
+        History.Push(parts[0] with { Also = parts.Skip(1).ToList() });
+        IsDirty = true;
+    }
+
+    private UndoEntry ClearWithUndo(PaintLayer layer)
+    {
         var rect = new Int32Rect(0, 0, Width, Height);
         layer.Surface.Backup();
         layer.Surface.Clear();
         var before = layer.Surface.ReadRaw(rect, fromBackup: true);
         var after = layer.Surface.ReadRaw(rect, fromBackup: false);
-        History.Push(new UndoEntry(layer, rect, before, after));
         layer.RefreshAll();
-        IsDirty = true;
+        return new UndoEntry(layer, rect, before, after);
     }
 
     // ---------- キャンバスサイズ ----------
@@ -191,13 +252,19 @@ public sealed partial class PaintDocument : ObservableObject, IDisposable
     /// キャンバスサイズを変える。anchorX/anchorY は 0（左/上）〜 0.5（中央）〜 1（右/下）で、
     /// 元の絵をどこに寄せるかを表す。アンドゥ履歴は消える。
     /// </summary>
-    public void Resize(int newWidth, int newHeight, double anchorX, double anchorY)
+    public void Resize(int newWidth, int newHeight, double anchorX, double anchorY) =>
+        ResizeWithOffset(newWidth, newHeight, (int)Math.Round((newWidth - Width) * anchorX), (int)Math.Round((newHeight - Height) * anchorY));
+
+    /// <summary>
+    /// キャンバスサイズを変える。元の絵の左上を新しいキャンバスの (offsetX, offsetY) に置く
+    /// （左や上に広げたときは正、左や上を削ったときは負）。はみ出した絵は切り落とす。アンドゥ履歴は消える。
+    /// </summary>
+    public void ResizeWithOffset(int newWidth, int newHeight, int offsetX, int offsetY)
     {
         if (newWidth <= 0 || newHeight <= 0) throw new ArgumentOutOfRangeException(nameof(newWidth));
-        if (newWidth == Width && newHeight == Height) return;
-
-        var offsetX = (int)Math.Round((newWidth - Width) * anchorX);
-        var offsetY = (int)Math.Round((newHeight - Height) * anchorY);
+        if (newWidth == Width && newHeight == Height && offsetX == 0 && offsetY == 0) return;
+        CommitFloating();
+        Deselect();
 
         foreach (var layer in Layers)
         {
@@ -231,6 +298,7 @@ public sealed partial class PaintDocument : ObservableObject, IDisposable
     /// <summary>各レイヤーを PNG に保存する。保存したファイルを返す（下から順）。</summary>
     public List<LayerFile> SaveLayers(string directory)
     {
+        CommitFloating();
         Directory.CreateDirectory(directory);
         var files = new List<LayerFile>();
         for (var i = 0; i < Layers.Count; i++)
@@ -249,11 +317,18 @@ public sealed partial class PaintDocument : ObservableObject, IDisposable
     }
 
     /// <summary>白い紙の上に見えているレイヤーを重ねた画像（不透明）。</summary>
-    public BitmapSource Flatten()
+    public BitmapSource Flatten() => ImageIo.ToBitmap(Composite(paper: true));
+
+    /// <summary>
+    /// 見えているレイヤーを重ねた画素（Pbgra32）。paper なら白い紙の上に重ね、そうでなければ透明の上に重ねる
+    /// （ほかのカットに重ねて貼るときに使う）。
+    /// </summary>
+    public ImageIo.PixelData Composite(bool paper)
     {
+        CommitFloating();
         var n = Width * Height * 4;
         var dst = new byte[n];
-        Array.Fill(dst, (byte)255);
+        if (paper) Array.Fill(dst, (byte)255);
         var src = new byte[n];
         foreach (var layer in Layers)
         {
@@ -270,10 +345,10 @@ public sealed partial class PaintDocument : ObservableObject, IDisposable
                 dst[i] = (byte)(src[i] * op / 255 + dst[i] * inv / 255);
                 dst[i + 1] = (byte)(src[i + 1] * op / 255 + dst[i + 1] * inv / 255);
                 dst[i + 2] = (byte)(src[i + 2] * op / 255 + dst[i + 2] * inv / 255);
-                dst[i + 3] = 255;
+                dst[i + 3] = (byte)(sa + dst[i + 3] * inv / 255);
             }
         }
-        return ImageIo.ToBitmap(new ImageIo.PixelData(Width, Height, dst));
+        return new ImageIo.PixelData(Width, Height, dst);
     }
 
     private static Int32Rect Union(Int32Rect a, Int32Rect b)

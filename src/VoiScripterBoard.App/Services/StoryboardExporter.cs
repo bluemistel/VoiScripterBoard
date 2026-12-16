@@ -30,16 +30,27 @@ public sealed partial class StoryboardExporter(StoryboardProject project, Func<s
 
     public static string CutFileName(Cut cut) => $"C{cut.Number:000}.png";
 
+    /// <summary>
+    /// 書き出すカットの画像の名前: 「{元の名前}_S{シーン番号}_C{カット番号}.png」。
+    /// シーン番号はプロジェクトの中での順（1から）、カット番号は表の CUT と同じ。
+    /// </summary>
+    public string CutImageFileName(string baseName, Cut cut)
+    {
+        var scene = project.Scenes.Select((s, i) => (s, i)).FirstOrDefault(x => x.s.Cuts.Contains(cut));
+        var sceneNo = scene.s is null ? 0 : scene.i + 1;
+        return $"{baseName}_S{sceneNo:00}_C{cut.Number:000}.png";
+    }
+
     // ===================== カット画像 =====================
 
     /// <summary>各カットを動画サイズの PNG にする（カメラ枠の中を切り出す）。書き出したファイルのパスを返す。</summary>
-    public List<string> ExportCutImages(IReadOnlyList<Scene> scenes, string folder)
+    public List<string> ExportCutImages(IReadOnlyList<Scene> scenes, string folder, string baseName)
     {
         Directory.CreateDirectory(folder);
         var files = new List<string>();
         foreach (var cut in scenes.SelectMany(s => s.Cuts))
         {
-            var path = Path.Combine(folder, CutFileName(cut));
+            var path = Path.Combine(folder, CutImageFileName(baseName, cut));
             ImageIo.SavePng(RenderCameraFrame(cut), path);
             files.Add(path);
         }
@@ -61,6 +72,30 @@ public sealed partial class StoryboardExporter(StoryboardProject project, Func<s
 
     /// <summary>プレビューや動画で使う、キャンバス全体の絵（まだ描いていなければ null）。</summary>
     public BitmapSource? LoadCanvasImage(Cut cut) => LoadCanvas(cut);
+
+    // ===================== VoiScripter との交換パッケージ =====================
+
+    /// <summary>
+    /// 交換パッケージ（.vsbx）を書き出す。台本の行と、カットの頭の行・カットの絵（カメラ枠の中、動画サイズの PNG）が入る。
+    /// 書き出したカットの数を返す。
+    /// </summary>
+    public int ExportPackage(IReadOnlyList<Scene> scenes, string path, string appVersion)
+    {
+        var (manifest, files) = Core.Exchange.StoryboardPackage.Build(project, scenes,
+            cut => cut.Picture.IsEmpty ? null : EncodePng(RenderCameraFrame(cut)),
+            new Core.Exchange.PackageGenerator { App = "VoiScripterBoard", Version = appVersion });
+        Core.Exchange.StoryboardPackage.Write(path, manifest, files);
+        return manifest.Scenes.Sum(s => s.Cuts.Count);
+    }
+
+    private static byte[] EncodePng(BitmapSource image)
+    {
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(image));
+        using var ms = new MemoryStream();
+        encoder.Save(ms);
+        return ms.ToArray();
+    }
 
     // ===================== YMM4 =====================
 
@@ -163,7 +198,7 @@ public sealed partial class StoryboardExporter(StoryboardProject project, Func<s
             {
                 var cuts = scene.Cuts.Skip(i).Take(CutsPerPage).ToList();
                 pageNo++;
-                var pageMs = cuts.Sum(c => c.Time.TotalMs);
+                var pageMs = cuts.Sum(c => c.TotalMs);
                 cumulativeMs += pageMs;
                 yield return RenderSheetPage(scene, cuts, pageNo, total, pageMs, cumulativeMs);
             }
@@ -279,16 +314,13 @@ public sealed partial class StoryboardExporter(StoryboardProject project, Func<s
         DrawText(dc, cut.DialogueText, x + pad, top + pad, ColumnWidths[3] - pad * 2, textHeight, 19);
         x += ColumnWidths[3];
 
-        // TIME: 「秒+コマ」と分秒
-        var fps = Math.Max(1, Video.Fps);
-        var frames = YmmpWriter.MsToFrame(cut.Time.TotalMs, fps);
-        DrawText(dc, $"{frames / fps}+{frames % fps}", x, top + 14, ColumnWidths[4], 0, 26, bold: true, align: TextAlignment.Center);
-        DrawText(dc, CutTiming.Format(cut.Time.TotalMs), x, top + 52, ColumnWidths[4], 0, 18, brush: SubInk, align: TextAlignment.Center);
+        // TIME: アプリの表と同じ「分:秒.1/10秒」
+        DrawText(dc, CutTiming.Format(cut.TotalMs), x, top + 14, ColumnWidths[4], 0, 26, bold: true, align: TextAlignment.Center);
 
         // カメラワーク・場面転換（PAN / T.U. / F.I. / O.L. など）
         var notes = DirectionNotes.Describe(cut, Video);
         if (notes.Count > 0)
-            DrawText(dc, string.Join("\n", notes), x + 8, top + 92, ColumnWidths[4] - 16, RowHeight - 104, 18, bold: true, brush: AccentInk, align: TextAlignment.Center);
+            DrawText(dc, string.Join("\n", notes), x + 8, top + 60, ColumnWidths[4] - 16, RowHeight - 72, 18, bold: true, brush: AccentInk, align: TextAlignment.Center);
     }
 
     private static void DrawArrow(DrawingContext dc, Point from, Point to)
@@ -310,12 +342,7 @@ public sealed partial class StoryboardExporter(StoryboardProject project, Func<s
         dc.DrawGeometry(ArrowPen.Brush, null, head);
     }
 
-    private string FormatTime(long ms)
-    {
-        var fps = Math.Max(1, Video.Fps);
-        var frames = YmmpWriter.MsToFrame(ms, fps);
-        return $"{CutTiming.Format(ms)}（{frames / fps}+{frames % fps}）";
-    }
+    private static string FormatTime(long ms) => CutTiming.Format(ms);
 
     private void DrawText(DrawingContext dc, string text, double x, double y, double maxWidth, double maxHeight, double size,
         bool bold = false, Brush? brush = null, TextAlignment align = TextAlignment.Left)

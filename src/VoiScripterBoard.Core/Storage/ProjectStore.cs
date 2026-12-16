@@ -6,10 +6,10 @@ using VoiScripterBoard.Core.Models;
 namespace VoiScripterBoard.Core.Storage;
 
 /// <summary>
-/// プロジェクトはフォルダに保存する。
-///   {フォルダ}/project.vsb.json  … 台本・カット・TIME など
-///   {フォルダ}/pictures/{カットId}/layer_N.png, flat.png … 絵
-/// 絵のパスはフォルダからの相対パスで持つ。
+/// プロジェクトのフォルダ（作業フォルダ、または以前のフォルダ形式の保存先）。
+///   {フォルダ}/project.vsb.json  … 台本・シーン・カット・TIME など
+///   {フォルダ}/pictures/{カットId}/{版}/layer_N.png, flat.png … 絵（描き直すたびに新しい版のフォルダに書く）
+/// 絵のパスはフォルダからの相対パスで持つ。利用者が保存するファイルは ProjectArchive（.vsboard）。
 /// </summary>
 public static class ProjectStore
 {
@@ -32,7 +32,7 @@ public static class ProjectStore
         Directory.CreateDirectory(folder);
         var path = ProjectFilePath(folder);
         var tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(project, JsonOptions));
+        File.WriteAllText(tmp, ToJson(project));
         File.Move(tmp, path, overwrite: true);
     }
 
@@ -47,13 +47,18 @@ public static class ProjectStore
         Save(project, newFolder);
     }
 
-    public static StoryboardProject Load(string folder)
+    public static StoryboardProject Load(string folder) => FromJson(File.ReadAllText(ProjectFilePath(folder)));
+
+    public static string ToJson(StoryboardProject project) => JsonSerializer.Serialize(project, JsonOptions);
+
+    public static StoryboardProject FromJson(string json)
     {
-        var json = File.ReadAllText(ProjectFilePath(folder));
         var project = JsonSerializer.Deserialize<StoryboardProject>(json, JsonOptions)
             ?? throw new InvalidDataException("プロジェクトファイルを読み込めませんでした。");
         if (project.Version > StoryboardProject.CurrentVersion)
             throw new InvalidDataException("新しいバージョンで保存されたプロジェクトです。アプリを更新してください。");
+        project.MigrateLegacyScripts();
+        project.MigrateLegacyTiming();
         project.Renumber();
         return project;
     }

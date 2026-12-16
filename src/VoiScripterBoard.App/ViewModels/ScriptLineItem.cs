@@ -30,6 +30,14 @@ public sealed partial class ScriptLineItem : ObservableObject
 
     public bool IsUsed => UsedLabel.Length > 0;
 
+    /// <summary>本文を直している途中か（ダブルクリック・F2）。</summary>
+    [ObservableProperty]
+    private bool _isEditing;
+
+    /// <summary>直している途中の本文。確定するまで台本には入れない。</summary>
+    [ObservableProperty]
+    private string _editText = "";
+
     public ScriptLineItem(ScriptLine line, int index, IReadOnlyDictionary<string, string> speakerColors, bool dark)
     {
         Line = line;

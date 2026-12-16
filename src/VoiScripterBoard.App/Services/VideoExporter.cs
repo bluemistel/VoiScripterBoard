@@ -44,13 +44,15 @@ public static class VideoExporter
     /// <summary>
     /// 書き出す。呼び出したスレッドで描くので、STA のスレッドから呼ぶ（UI を止めないよう専用スレッドで）。
     /// </summary>
-    public static void Export(PlaybackPlan plan, ProjectVideoSettings video, Func<Cut, BitmapSource?> loadCanvas, string fontFamily, bool subtitles,
+    /// <param name="subtitles">字幕の見た目。null なら字幕を焼き込まない。</param>
+    public static void Export(PlaybackPlan plan, ProjectVideoSettings video, Func<Cut, BitmapSource?> loadCanvas,
+        SubtitleStyle? subtitles, IReadOnlyDictionary<string, string>? speakerColors,
         string ffmpeg, string output, IProgress<VideoProgress>? progress, CancellationToken cancel)
     {
         var fps = Math.Max(1, video.Fps);
         int w = video.Width, h = video.Height;
         var total = TotalFrames(plan, fps);
-        var renderer = new FrameRenderer(plan, video, loadCanvas, new FontFamily(fontFamily), subtitles);
+        var renderer = new FrameRenderer(plan, video, loadCanvas, subtitles, speakerColors);
 
         var wav = Path.Combine(Path.GetTempPath(), $"vsb-audio-{Guid.NewGuid():N}.wav");
         var tmpOut = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(output))!, $".{Path.GetFileNameWithoutExtension(output)}.{Guid.NewGuid():N}.tmp.mp4");

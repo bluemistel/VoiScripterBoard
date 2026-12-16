@@ -4,6 +4,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:VoiScripterBoard.App.ViewModels"
         xmlns:conv="clr-namespace:VoiScripterBoard.App.Converters"
+        xmlns:svc="clr-namespace:VoiScripterBoard.App.Services"
         xmlns:models="clr-namespace:VoiScripterBoard.Core.Models;assembly=VoiScripterBoard.Core"
         Title="{Binding WindowTitle}" Width="1440" Height="900" MinWidth="960" MinHeight="600"
         Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource FgBrush}"
@@ -38,11 +39,23 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <Border HorizontalAlignment="Left" CornerRadius="9" Padding="8,1,8,2" Margin="0,0,0,4"
-                                    Background="{Binding BadgeBrush}">
-                                <TextBlock Text="{Binding Speaker}" Foreground="{Binding BadgeTextBrush}" FontSize="11.5" FontWeight="Bold" />
+                            <!-- 話者のバッジ: クリックで話者を選ぶ（話者の追加もここから） -->
+                            <Border HorizontalAlignment="Left" CornerRadius="9" Padding="8,1,6,2" Margin="0,0,0,4" Cursor="Hand"
+                                    Background="{Binding BadgeBrush}" MouseLeftButtonUp="SpeakerBadge_MouseUp" ToolTip="クリックで話者を変える">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Speaker}" Foreground="{Binding BadgeTextBrush}" FontSize="11.5" FontWeight="Bold" />
+                                    <TextBlock Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="8" Margin="4,1,0,0"
+                                               VerticalAlignment="Center" Foreground="{Binding BadgeTextBrush}" Opacity="0.7" />
+                                </StackPanel>
                             </Border>
-                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13.5" LineHeight="21" />
+                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="13.5" LineHeight="21"
+                                       Visibility="{Binding IsEditing, Converter={StaticResource InvBoolToVis}}" />
+                            <TextBox Text="{Binding EditText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
+                                     FontSize="13.5" Padding="4,2" Margin="-4,-2,0,0"
+                                     Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}"
+                                     PreviewKeyDown="LineEditor_PreviewKeyDown" LostKeyboardFocus="LineEditor_LostFocus"
+                                     IsVisibleChanged="LineEditor_IsVisibleChanged"
+                                     ToolTip="Enter で確定・Shift+Enter で改行・Esc で取り消し" />
                         </StackPanel>
                         <Border Grid.Column="1" VerticalAlignment="Top" CornerRadius="6" Padding="6,1" Margin="8,0,0,0"
                                 Background="{DynamicResource PrimaryTintBrush}"
@@ -60,13 +73,22 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Border Width="22" Height="22" CornerRadius="11" VerticalAlignment="Top" Margin="0,0,8,0"
-                                Background="{DynamicResource TogakiButtonBrush}">
+                        <Border Width="22" Height="22" CornerRadius="11" VerticalAlignment="Top" Margin="0,0,8,0" Cursor="Hand"
+                                Background="{DynamicResource TogakiButtonBrush}" MouseLeftButtonUp="SpeakerBadge_MouseUp" ToolTip="クリックで話者を変える">
                             <TextBlock Text="ト" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TogakiButtonFgBrush}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" FontSize="13.5" LineHeight="21"
-                                   Foreground="{DynamicResource FgSubBrush}" />
+                                   Foreground="{DynamicResource FgSubBrush}"
+                                   Visibility="{Binding IsEditing, Converter={StaticResource InvBoolToVis}}" />
+                        <Grid Grid.Column="1">
+                            <TextBox Text="{Binding EditText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
+                                     FontSize="13.5" Padding="4,2" Margin="-4,-2,0,0"
+                                     Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}"
+                                     PreviewKeyDown="LineEditor_PreviewKeyDown" LostKeyboardFocus="LineEditor_LostFocus"
+                                     IsVisibleChanged="LineEditor_IsVisibleChanged"
+                                     ToolTip="Enter で確定・Shift+Enter で改行・Esc で取り消し" />
+                        </Grid>
                         <Border Grid.Column="2" VerticalAlignment="Top" CornerRadius="6" Padding="6,1" Margin="8,0,0,0"
                                 Background="{DynamicResource PrimaryTintBrush}"
                                 Visibility="{Binding UsedLabel, Converter={StaticResource EmptyToCollapsed}}">
@@ -90,8 +112,13 @@
             <Separator />
             <MenuItem Header="後ろに空のカットを挿入" Click="InsertEmptyCut_Click" />
             <MenuItem Header="次のカットと結合" Click="MergeCut_Click" />
+            <MenuItem Header="台本から DIALOGUE を更新" Click="SyncDialogueMenu_Click"
+                      ToolTip="このカットのもとになった台本の行から DIALOGUE を作り直します" />
             <Separator />
             <MenuItem Header="絵を描く…" Click="EditPictureMenu_Click" />
+            <MenuItem Header="絵をコピー" Click="CopyPictureMenu_Click" InputGestureText="Ctrl+C" />
+            <MenuItem Header="絵・画像を貼り付け…" Click="PasteImageMenu_Click" InputGestureText="Ctrl+V" />
+            <MenuItem Header="画像ファイルを取り込む…" Click="ImportImageMenu_Click" />
             <MenuItem Header="カメラと場面転換…" Click="EditDirectionMenu_Click" />
             <MenuItem Header="このカットからプレビュー" Click="PreviewFromCut_Click" />
             <MenuItem Header="音声をすべて外す" Click="ClearAudio_Click" />
@@ -112,50 +139,72 @@
         <Border Background="{DynamicResource PanelBrush}" Padding="16,10" BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,0,0,1">
             <DockPanel LastChildFill="False">
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource PrimaryBrush}" Margin="0,0,10,0">
-                        <TextBlock Text="絵" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource OnPrimaryBrush}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    <Image Source="pack://application:,,,/VoiScripterBoard;component/Themes/logo.png" Width="30" Height="30" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality" />
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="{Binding Project.Name}" FontWeight="Bold" FontSize="14" />
-                        <TextBlock Text="{Binding ProjectFolder, TargetNullValue='未保存'}" Style="{StaticResource SubText}" FontSize="11" />
+                        <TextBlock Text="{Binding LocationText}" Style="{StaticResource SubText}" FontSize="11" ToolTip="{Binding LocationText}" />
                     </StackPanel>
+                    <!-- ファイル操作はメニューにまとめる -->
+                    <Button x:Name="FileMenuButton" Style="{StaticResource QuietButton}" Foreground="{DynamicResource FgBrush}"
+                            Margin="18,0,4,0" Padding="10,6" Click="FileMenu_Click" ToolTip="新規・開く・保存・読み込み・設定">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="ファイル" />
+                            <TextBlock Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="10" Margin="6,1,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="新規" Click="New_Click" InputGestureText="Ctrl+N" />
+                                <MenuItem Header="開く…" Click="Open_Click" InputGestureText="Ctrl+O" />
+                                <MenuItem x:Name="RecentMenu" Header="最近使った絵コンテ" />
+                                <Separator />
+                                <MenuItem Header="保存" Click="Save_Click" InputGestureText="Ctrl+S" />
+                                <MenuItem Header="名前を付けて保存…" Click="SaveAs_Click" InputGestureText="Ctrl+Shift+S" />
+                                <Separator />
+                                <MenuItem Header="台本を読み込む…" Click="ImportScript_Click"
+                                          ToolTip="「話者,セリフ」形式の CSV / TXT（VoiScripter の出力）。複数選べます" />
+                                <MenuItem Header="VoiScripter のプロジェクトを読み込む…" Click="ImportVoiScripterJson_Click"
+                                          ToolTip="VoiScripter のプロジェクト JSON から台本と話者の色を読み込みます" />
+                                <MenuItem Header="話者の色を読み込む…" Click="ImportCharacters_Click"
+                                          ToolTip="VoiScripter のキャラクター設定 CSV" />
+                                <MenuItem Header="絵コンテのパッケージを読み込む…" Click="ImportPackage_Click"
+                                          ToolTip="VoiScripter との交換用（.vsbx）。台本・シーン・カットの絵を足します" />
+                                <Separator />
+                                <MenuItem Header="保存場所をエクスプローラーで開く" Click="RevealProject_Click" />
+                                <Separator />
+                                <MenuItem Header="設定…" Click="Settings_Click" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <Button Style="{StaticResource IconButton}" Content="&#xE7A7;" Click="Undo_Click" IsEnabled="{Binding CanUndo}" Margin="0,0,2,0"
+                            ToolTip="元に戻す（Ctrl+Z）" />
+                    <Button Style="{StaticResource IconButton}" Content="&#xE7A6;" Click="Redo_Click" IsEnabled="{Binding CanRedo}"
+                            ToolTip="やり直し（Ctrl+Y / Ctrl+Shift+Z）" />
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="新規" Click="New_Click" Margin="0,0,6,0" ToolTip="新しい絵コンテ（Ctrl+N）" />
-                    <Button Content="開く" Click="Open_Click" Margin="0,0,6,0" ToolTip="プロジェクトフォルダを開く（Ctrl+O）" />
-                    <Button Content="保存" Click="Save_Click" Margin="0,0,6,0" ToolTip="保存（Ctrl+S）" />
-                    <Button Content="名前を付けて保存" Click="SaveAs_Click" Margin="0,0,14,0" />
-                    <Button Content="台本を読み込む" Style="{StaticResource PrimaryButton}" Click="ImportScript_Click" Margin="0,0,6,0"
-                            ToolTip="「話者,セリフ」形式の台本（VoiScripter の CSV / TXT 出力）。複数選ぶと1ファイル1シーンになります" />
-                    <Button Content="▶ プレビュー" Click="Preview_Click" Margin="0,0,6,0"
-                            ToolTip="カメラワーク・場面転換・音声を付けて再生（F5）" />
-                    <Button Content="書き出し…" Click="Export_Click" Margin="0,0,6,0"
-                            ToolTip="YMM4 プロジェクト（.ymmp）・カットの画像・絵コンテシート（PDF / PNG）" />
-                    <Button x:Name="MoreButton" Content="その他 ▾" Click="More_Click" Margin="0,0,6,0">
-                        <Button.ContextMenu>
-                            <ContextMenu>
-                                <MenuItem Header="VoiScripter のプロジェクト JSON を読み込む…" Click="ImportVoiScripterJson_Click" />
-                                <MenuItem Header="話者の色を読み込む（VoiScripter のキャラクター設定 CSV）…" Click="ImportCharacters_Click" />
-                                <Separator />
-                                <MenuItem x:Name="RecentMenu" Header="最近使ったプロジェクト" />
-                                <Separator />
-                                <MenuItem Header="ライト／ダークを切り替える" Click="ToggleTheme_Click" />
-                            </ContextMenu>
-                        </Button.ContextMenu>
+                    <Button Click="Preview_Click" Margin="0,0,8,0" Padding="12,6"
+                            ToolTip="カメラワーク・場面転換・音声を付けて再生します（F5）">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE768;" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center" Margin="0,0,7,0" />
+                            <TextBlock Text="プレビュー" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Click="Export_Click" Padding="12,6"
+                            ToolTip="YMM4 プロジェクト（.ymmp）・動画・カットの画像・絵コンテシート・台本（Ctrl+E）">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xEDE1;" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center" Margin="0,0,7,0" />
+                            <TextBlock Text="書き出し" VerticalAlignment="Center" />
+                        </StackPanel>
                     </Button>
                 </StackPanel>
             </DockPanel>
         </Border>
 
         <!-- ===== シーンタブ ===== -->
-        <Grid Grid.Row="1" Background="{DynamicResource TabBandBrush}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <ListBox x:Name="SceneTabs" Style="{StaticResource SceneTabList}" Background="Transparent"
+        <ScrollViewer Grid.Row="1" Background="{DynamicResource TabBandBrush}" HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollBarVisibility="Disabled" Focusable="False" svc:RightDragScroll.IsEnabled="True">
+            <StackPanel Orientation="Horizontal">
+            <ListBox x:Name="SceneTabs" Style="{StaticResource SceneTabList}" Background="Transparent" Padding="20,6,0,0"
                      ItemsSource="{Binding Project.Scenes}" SelectedItem="{Binding SelectedScene}">
                 <ListBox.ItemTemplate>
                     <DataTemplate DataType="{x:Type models:Scene}">
@@ -169,9 +218,10 @@
                     </ContextMenu>
                 </ListBox.ContextMenu>
             </ListBox>
-            <Button Grid.Column="1" Style="{StaticResource QuietButton}" Content="＋ 台本を追加" Margin="0,4,16,0"
-                    Click="ImportScript_Click" ToolTip="台本ファイルをシーンとして追加" />
-        </Grid>
+            <Button Style="{StaticResource QuietButton}" Content="＋" FontSize="15" Padding="10,2" Margin="2,6,16,0"
+                    VerticalAlignment="Center" Click="AddScene_Click" ToolTip="新しいシーンを作る" />
+            </StackPanel>
+        </ScrollViewer>
 
         <!-- ===== 本体: 台本ビュー ｜ 絵コンテ表 ===== -->
         <Grid Grid.Row="2" x:Name="BodyGrid">
@@ -183,30 +233,99 @@
 
             <!-- 台本ビュー -->
             <DockPanel Margin="16,12,4,0">
-                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" LastChildFill="False">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6" LastChildFill="False">
                     <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
                         <TextBlock Text="台本" Style="{StaticResource SectionLabel}" />
-                        <TextBlock Text="行を選んで（Shift/Ctrl で範囲・複数）カットにします" Style="{StaticResource SubText}" FontSize="11" />
+                        <TextBlock Text="Enter でカットに・Shift+Enter で追加" Style="{StaticResource SubText}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                   ToolTip="行を選んで（Shift/Ctrl で範囲・複数）Enter で今のシーンのカットにします。&#x0a;Shift+Enter で、右の表で選んでいるカットの DIALOGUE に足します。&#x0a;Ctrl+Enter で、選んだ行の下に最後に選んだ話者の行を足します（文を書いている途中でも使えます）" />
                     </StackPanel>
                     <Button DockPanel.Dock="Right" Content="カットを作成" Style="{StaticResource PrimaryButton}"
-                            Click="CreateCut_Click" IsEnabled="{Binding HasScene}" ToolTip="選んだ行からカットを作る（Enter）" />
+                            Click="CreateCut_Click" IsEnabled="{Binding HasScript}" ToolTip="選んだ行からカットを作る（Enter）" />
                 </DockPanel>
-                <Grid>
-                    <ListBox x:Name="ScriptList" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource PlainListItem}"
-                             ItemsSource="{Binding ScriptItems}" ItemTemplate="{StaticResource ScriptBlockTemplate}"
-                             SelectionMode="Extended" KeyDown="ScriptList_KeyDown" Padding="0,0,8,16">
+                <!-- 読み込んだ台本の切り替え（シーンのタブと区別するため、文字だけのタブに下線を引く） -->
+                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <ListBox x:Name="ScriptTabs" Style="{StaticResource ScriptTabList}"
+                             ItemsSource="{Binding Project.Scripts}" SelectedItem="{Binding SelectedScript}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type models:ScriptBook}">
+                                <TextBlock Text="{Binding Name}" MaxWidth="220" TextTrimming="CharacterEllipsis" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
                         <ListBox.ContextMenu>
                             <ContextMenu>
-                                <MenuItem Header="選んだ行からカットを作成" Click="CreateCut_Click" InputGestureText="Enter" />
-                                <MenuItem Header="未使用の行を順にすべてカットにする（1行1カット）" Click="CreateCutsForUnused_Click" />
+                                <MenuItem Header="台本の名前を変更…" Click="RenameScript_Click" />
+                                <MenuItem Header="この台本を書き出す（CSV / TXT）…" Click="ExportScript_Click" />
+                                <MenuItem Header="この台本を外す" Click="RemoveScript_Click" />
                             </ContextMenu>
                         </ListBox.ContextMenu>
                     </ListBox>
-                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24"
+                    <Button x:Name="ScriptAddButton" Style="{StaticResource QuietButton}" Content="＋ 台本" Margin="4,0,0,2" FontSize="12" VerticalAlignment="Center"
+                            Click="ScriptAdd_Click" ToolTip="新しい台本を作る・台本ファイルを読み込む・カットから台本を作る">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="新しい台本（空）" Click="NewScript_Click" />
+                                <MenuItem Header="台本ファイルを読み込む（CSV / TXT）…" Click="ImportScript_Click" />
+                                <MenuItem Header="今のシーンのカットから台本を作る…" Click="ScriptFromCuts_Click" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </WrapPanel>
+                <Grid x:Name="ScriptArea" AllowDrop="True" DragEnter="ScriptArea_DragOver" DragOver="ScriptArea_DragOver" Drop="ScriptArea_Drop">
+                    <ListBox x:Name="ScriptList" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource PlainListItem}"
+                             ItemsSource="{Binding ScriptItems}" ItemTemplate="{StaticResource ScriptBlockTemplate}"
+                             SelectionMode="Extended" PreviewKeyDown="ScriptList_KeyDown" Padding="0,0,8,16" svc:RightDragScroll.IsEnabled="True"
+                             MouseDoubleClick="ScriptList_MouseDoubleClick" ContextMenuOpening="ScriptList_ContextMenuOpening"
+                             Background="Transparent">
+                        <!-- 最後のブロックの下に、薄い「＋」（最後に選んだ話者で行を足す） -->
+                        <ListBox.Template>
+                            <ControlTemplate TargetType="ListBox">
+                                <ScrollViewer Focusable="False" Padding="{TemplateBinding Padding}" CanContentScroll="False"
+                                              HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                    <StackPanel>
+                                        <ItemsPresenter />
+                                        <Button x:Name="AddLineButton" HorizontalAlignment="Stretch"
+                                                Padding="0,5" Margin="0,0,0,6" Click="AddLineButton_Click" ToolTip=""
+                                                ToolTipOpening="AddLineButton_ToolTipOpening">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                                                    <Setter Property="Opacity" Value="0.5" />
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Opacity" Value="1" />
+                                                            <Setter Property="Background" Value="{DynamicResource WellBrush}" />
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                            <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="14" />
+                                        </Button>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </ControlTemplate>
+                        </ListBox.Template>
+                        <ListBox.ContextMenu>
+                            <ContextMenu x:Name="ScriptMenu">
+                                <MenuItem Header="選んだ行からカットを作成" Click="CreateCut_Click" InputGestureText="Enter" />
+                                <MenuItem Header="選んでいるカットの DIALOGUE にセリフを追加" Click="AppendToCut_Click" InputGestureText="Shift+Enter" />
+                                <MenuItem Header="未使用の行を順にすべてカットにする（1行1カット）" Click="CreateCutsForUnused_Click" />
+                                <Separator />
+                                <MenuItem x:Name="AddLineMenu" Header="セリフを追加（選んだ行の下）" />
+                                <MenuItem x:Name="AddSameSpeakerMenu" Header="同じ話者で行を足す" Click="AddSameSpeaker_Click" InputGestureText="Ctrl+Enter" />
+                                <MenuItem x:Name="EditLineMenu" Header="文を直す" Click="EditLine_Click" InputGestureText="F2" />
+                                <MenuItem x:Name="SpeakerMenu" Header="話者を変える" />
+                                <MenuItem x:Name="LineUpMenu" Header="上へ" Click="LineUp_Click" InputGestureText="Alt+↑" />
+                                <MenuItem x:Name="LineDownMenu" Header="下へ" Click="LineDown_Click" InputGestureText="Alt+↓" />
+                                <MenuItem x:Name="DeleteLineMenu" Header="行を削除" Click="DeleteLines_Click" InputGestureText="Delete" />
+                                <Separator />
+                                <MenuItem Header="この台本を書き出す（CSV / TXT）…" Click="ExportScript_Click" />
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
+                    </ListBox>
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24" IsHitTestVisible="False"
                                 Visibility="{Binding ScriptItems.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}">
-                        <TextBlock Text="台本がまだありません" HorizontalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource FgSubBrush}" />
-                        <TextBlock Text="「台本を読み込む」から VoiScripter で出力した&#x0a;CSV / TXT（話者,セリフ）を選んでください"
-                                   TextAlignment="Center" Style="{StaticResource SubText}" Margin="0,6,0,0" />
+                        <TextBlock Text="ここに台本をドロップ" HorizontalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource FgSubBrush}" />
+                        <TextBlock Text="VoiScripter の CSV / TXT / プロジェクト JSON&#x0a;ファイルメニューの「台本を読み込む」からも選べます&#x0a;右クリックの「セリフを追加」で書き始めることもできます"
+                                   TextAlignment="Center" Style="{StaticResource SubText}" Margin="0,6,0,0" LineHeight="20" />
                     </StackPanel>
                 </Grid>
             </DockPanel>
@@ -226,9 +345,10 @@
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" LastChildFill="False">
                     <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
                         <TextBlock Text="絵コンテ" Style="{StaticResource SectionLabel}" />
-                        <TextBlock Text="列の幅はヘッダーの境界をドラッグして変えられます" Style="{StaticResource SubText}" FontSize="11" />
                     </StackPanel>
                     <Button DockPanel.Dock="Right" Content="＋ 空のカット" Click="InsertEmptyCut_Click" IsEnabled="{Binding HasScene}" />
+                    <Button DockPanel.Dock="Right" Content="音声を割り当て" Click="AssignVoices_Click" IsEnabled="{Binding HasScene}" Margin="0,0,8,0"
+                            ToolTip="合成音声ソフトが書き出したフォルダ（音声と同じ名前の txt）から、&#x0a;台詞に合う音声を探してカットに付けます。付ける前に確認画面が出ます" />
                 </DockPanel>
 
                 <Border CornerRadius="12" Background="{DynamicResource BlockBrush}" BorderBrush="{DynamicResource HairlineBrush}"
@@ -238,7 +358,8 @@
                                   ColumnHeaderStyle="{StaticResource StoryboardHeader}"
                                   RowStyle="{StaticResource StoryboardRow}" CellStyle="{StaticResource StoryboardCell}"
                                   ItemsSource="{Binding SelectedScene.Cuts}" SelectedItem="{Binding SelectedCut}"
-                                  AllowDrop="True" DragOver="CutGrid_DragOver" Drop="CutGrid_Drop"
+                                  AllowDrop="True" DragOver="CutGrid_DragOver" Drop="CutGrid_Drop" PreviewDragOver="CutGrid_PreviewDragOver"
+                                  svc:RightDragScroll.IsEnabled="True"
                                   PreviewKeyDown="CutGrid_PreviewKeyDown" ContextMenu="{StaticResource CutRowMenu}">
                             <DataGrid.Columns>
                                 <!-- CUT -->
@@ -277,7 +398,9 @@
                                             <Border x:Name="Paper" Background="White" CornerRadius="4" Cursor="Hand"
                                                     Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource AspectHeight}}"
                                                     BorderBrush="{DynamicResource ButtonBorderBrush}" BorderThickness="1"
-                                                    MouseLeftButtonUp="Picture_Click" ToolTip="クリックして絵を描く">
+                                                    MouseLeftButtonUp="Picture_Click" ToolTip="クリックして絵を描く。画像ファイルをドロップすると取り込みます"
+                                                    AllowDrop="True" DragEnter="Picture_DragOver" DragOver="Picture_DragOver"
+                                                    DragLeave="Picture_DragLeave" Drop="Picture_Drop">
                                                 <Grid ClipToBounds="True">
                                                     <Image Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality">
                                                         <Image.Source>
@@ -297,11 +420,34 @@
                                                             </MultiBinding>
                                                         </Image.Source>
                                                     </Image>
-                                                    <Button Content="カメラ・転換" Style="{StaticResource SmallButton}" FontSize="11" Padding="7,1"
-                                                            HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4" Opacity="0.92"
+                                                    <Button Content="カメラ・転換" Style="{StaticResource PaperButton}"
+                                                            HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4"
                                                             Click="EditDirection_Click" ToolTip="カメラワーク（パン・ズーム）と場面転換（フェード・クロスフェード）" />
-                                                    <TextBlock Text="クリックして描く" Foreground="#8F8A84" FontSize="12"
-                                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                    <!-- マウスを重ねている行だけ、絵のコピーのアイコンを出す -->
+                                                    <Button Click="CopyPictureIcon_Click" ToolTip="絵をコピー（Ctrl+C）" Padding="5"
+                                                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4">
+                                                        <!-- 紙が2枚重なった形（複製）。線で描くのでフォントに左右されない -->
+                                                        <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.6"
+                                                              StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                              Data="M9,7 V4.5 A1,1 0 0 1 10,3.5 H15.5 L19.5,7.5 V16 A1,1 0 0 1 18.5,17 H15 M15.5,3.5 V7.5 H19.5 M5.5,7 H11 L15,11 V19.5 A1,1 0 0 1 14,20.5 H5.5 A1,1 0 0 1 4.5,19.5 V8 A1,1 0 0 1 5.5,7 Z M11,7 V11 H15" />
+                                                        <Button.Style>
+                                                            <Style TargetType="Button" BasedOn="{StaticResource PaperIconButton}">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                                <Style.Triggers>
+                                                                    <MultiDataTrigger>
+                                                                        <MultiDataTrigger.Conditions>
+                                                                            <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True" />
+                                                                            <Condition Binding="{Binding Picture.IsEmpty}" Value="False" />
+                                                                        </MultiDataTrigger.Conditions>
+                                                                        <Setter Property="Visibility" Value="Visible" />
+                                                                    </MultiDataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
+                                                    </Button>
+                                                    <TextBlock Text="クリックして描く&#x0a;画像のドロップでも取り込めます" Foreground="#8F8A84" FontSize="12"
+                                                               TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                                Visibility="{Binding Picture.IsEmpty, Converter={StaticResource BoolToVis}}" />
                                                     <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="4" CornerRadius="4" Padding="5,1"
                                                             Background="#99000000">
@@ -319,6 +465,12 @@
                                                                 </MultiBinding>
                                                             </TextBlock.Text>
                                                         </TextBlock>
+                                                    </Border>
+                                                    <!-- 画像をドラッグしている間だけ出す -->
+                                                    <Border x:Name="DropHint" Visibility="Collapsed" IsHitTestVisible="False" CornerRadius="3"
+                                                            Background="#D9FFFFFF" BorderThickness="3" BorderBrush="{DynamicResource PrimaryBrush}">
+                                                        <TextBlock Text="ドロップして画像を取り込む" FontWeight="Bold" FontSize="13"
+                                                                   Foreground="#007B71" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                     </Border>
                                                 </Grid>
                                             </Border>
@@ -340,8 +492,17 @@
                                 <DataGridTemplateColumn Header="DIALOGUE" Width="1.3*" MinWidth="140">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate DataType="{x:Type models:Cut}">
-                                            <TextBox Style="{StaticResource CellTextBox}"
-                                                     Text="{Binding DialogueText, UpdateSourceTrigger=PropertyChanged}" />
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Bottom" HorizontalAlignment="Left" CornerRadius="6" Padding="6,1" Margin="4,4,0,0"
+                                                        Background="{DynamicResource DestructiveTintBrush}" Cursor="Hand"
+                                                        Visibility="{Binding DiffersFromScript, Converter={StaticResource BoolToVis}}"
+                                                        MouseLeftButtonUp="SyncDialogue_Click"
+                                                        ToolTip="台本の行と違います（台本を直した・DIALOGUE を手で直した）。&#x0a;クリックすると台本に合わせます（行の右クリックからもできます）">
+                                                    <TextBlock Text="台本と違う" FontSize="11" Foreground="{DynamicResource DestructiveBrush}" />
+                                                </Border>
+                                                <TextBox Style="{StaticResource CellTextBox}"
+                                                         Text="{Binding DialogueText, UpdateSourceTrigger=PropertyChanged}" />
+                                            </DockPanel>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
@@ -355,7 +516,7 @@
                                                     ToolTip="音声ファイルをここへドロップ（複数可）">
                                                 <StackPanel>
                                                     <TextBlock FontSize="18" FontWeight="Bold"
-                                                               Text="{Binding Time.TotalMs, Converter={StaticResource Duration}}" />
+                                                               Text="{Binding TotalMs, Converter={StaticResource Duration}}" />
                                                     <ItemsControl ItemsSource="{Binding Time.Clips}" Margin="0,2,0,2">
                                                         <ItemsControl.ItemTemplate>
                                                             <DataTemplate DataType="{x:Type models:AudioClip}">
@@ -376,17 +537,21 @@
                                                                 Visibility="{Binding Time.Clips.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}">
                                                         <TextBlock Text="長さ" Style="{StaticResource SubText}" FontSize="11" VerticalAlignment="Center" Width="30" />
                                                         <TextBox Width="58" Padding="3,1" FontSize="11.5"
-                                                                 Text="{Binding Time.ManualDurationMs, UpdateSourceTrigger=LostFocus}" />
+                                                                 ToolTip="空なら自動（台詞の数 × 待ち時間。待ち時間は設定で変えられます）"
+                                                                 Text="{Binding Time.ManualDurationMs, UpdateSourceTrigger=LostFocus, TargetNullValue=''}" />
                                                         <TextBlock Text="ms" Style="{StaticResource SubText}" FontSize="11" VerticalAlignment="Center" Margin="4,0,0,0" />
                                                     </StackPanel>
                                                     <StackPanel Orientation="Horizontal" Margin="0,4,0,0"
                                                                 Visibility="{Binding Time.Clips.Count, Converter={StaticResource CountToVis}}">
-                                                        <TextBlock Text="無音" Style="{StaticResource SubText}" FontSize="11" VerticalAlignment="Center" Width="30"
-                                                                   ToolTip="セリフ（音声）ごとのあとに入れる無音" />
+                                                        <TextBlock Text="余韻" Style="{StaticResource SubText}" FontSize="11" VerticalAlignment="Center" Width="30"
+                                                                   ToolTip="台詞（音声）ごとのあとに入れる無音" />
                                                         <TextBox Width="58" Padding="3,1" FontSize="11.5"
-                                                                 Text="{Binding Time.SilenceGapMs, UpdateSourceTrigger=LostFocus}" />
+                                                                 ToolTip="このカットだけの余韻。空なら設定の値を使います"
+                                                                 Text="{Binding Time.SilenceGapMs, UpdateSourceTrigger=LostFocus, TargetNullValue=''}" />
                                                         <TextBlock Text="ms" Style="{StaticResource SubText}" FontSize="11" VerticalAlignment="Center" Margin="4,0,0,0" />
                                                     </StackPanel>
+                                                    <TextBlock Text="{Binding TimingHint}" Style="{StaticResource SubText}" FontSize="10.5" Margin="0,4,0,0"
+                                                               TextWrapping="Wrap" />
                                                 </StackPanel>
                                             </Border>
                                         </DataTemplate>

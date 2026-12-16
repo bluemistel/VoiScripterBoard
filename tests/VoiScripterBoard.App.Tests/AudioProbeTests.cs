@@ -35,7 +35,7 @@ public class AudioProbeTests
 
             Assert.Equal(["memo.txt"], failed);
             Assert.Equal(["a.wav", "b.wav"], cut.Time.Clips.Select(c => c.FileName));
-            Assert.InRange(cut.Time.TotalMs, 1200 + 800 + 600 - 10, 1200 + 800 + 600 + 10);
+            Assert.InRange(cut.TotalMs, 1200 + 800 + 600 - 10, 1200 + 800 + 600 + 10);
         }
         finally
         {

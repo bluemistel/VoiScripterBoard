@@ -29,10 +29,11 @@ public static class VoiScripterData
     }
 
     /// <summary>
-    /// プロジェクト JSON（{name, scenes:[{name, scripts:[{blocks:[{characterId,text}], characters:[…]}]}]}）をシーンに変換する。
+    /// プロジェクト JSON（{name, scenes:[{name, scripts:[{blocks:[{characterId,text}], characters:[…]}]}]}）を、
+    /// VoiScripter のシーンごとの台本に変換する。
     /// 話者名は、台本内の characters → 引数の characters（キャラクター設定 CSV）の順に ID で探す。
     /// </summary>
-    public static (string ProjectName, List<Scene> Scenes, List<CharacterInfo> Characters) ParseProjectJson(
+    public static (string ProjectName, List<ScriptBook> Scripts, List<CharacterInfo> Characters) ParseProjectJson(
         string json, IReadOnlyCollection<CharacterInfo>? knownCharacters = null)
     {
         using var doc = JsonDocument.Parse(json);
@@ -42,13 +43,17 @@ public static class VoiScripterData
         var byId = new Dictionary<string, CharacterInfo>(StringComparer.Ordinal);
         foreach (var c in knownCharacters ?? []) byId.TryAdd(c.Id, c);
 
-        var scenes = new List<Scene>();
+        var scenes = new List<ScriptBook>();
         if (!root.TryGetProperty("scenes", out var scenesEl) || scenesEl.ValueKind != JsonValueKind.Array)
             throw new FormatException("VoiScripter のプロジェクト JSON ではありません（scenes がありません）。");
 
         foreach (var sceneEl in scenesEl.EnumerateArray())
         {
-            var scene = new Scene { Name = sceneEl.TryGetProperty("name", out var sn) ? sn.GetString() ?? "シーン" : "シーン" };
+            var scene = new ScriptBook
+            {
+                Name = sceneEl.TryGetProperty("name", out var sn) ? sn.GetString() ?? "シーン" : "シーン",
+                SourceSceneId = sceneEl.TryGetProperty("id", out var sid) && sid.ValueKind == JsonValueKind.String ? sid.GetString() : null,
+            };
             if (sceneEl.TryGetProperty("scripts", out var scripts) && scripts.ValueKind == JsonValueKind.Array)
             {
                 foreach (var script in scripts.EnumerateArray())
@@ -70,14 +75,16 @@ public static class VoiScripterData
                     {
                         var text = block.TryGetProperty("text", out var t) ? t.GetString() ?? "" : "";
                         var charId = block.TryGetProperty("characterId", out var cid) ? cid.GetString() ?? "" : "";
+                        // ブロックの ID は残しておく（絵コンテを VoiScripter の台本に差し込むときに、どのブロックか分かるように）
+                        var blockId = block.TryGetProperty("id", out var bid) && bid.ValueKind == JsonValueKind.String ? bid.GetString() : null;
                         if (charId.Length == 0)
                         {
-                            scene.Lines.Add(new ScriptLine { Kind = ScriptLineKind.Direction, Text = text });
+                            scene.Lines.Add(new ScriptLine { Kind = ScriptLineKind.Direction, Text = text, BlockId = blockId });
                         }
                         else
                         {
                             var speaker = byId.TryGetValue(charId, out var info) ? info.Name : charId;
-                            scene.Lines.Add(new ScriptLine { Kind = ScriptLineKind.Dialogue, Speaker = speaker, Text = text });
+                            scene.Lines.Add(new ScriptLine { Kind = ScriptLineKind.Dialogue, Speaker = speaker, Text = text, BlockId = blockId });
                         }
                     }
                 }

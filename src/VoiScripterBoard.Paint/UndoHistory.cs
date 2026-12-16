@@ -2,10 +2,19 @@ using System.Windows;
 
 namespace VoiScripterBoard.Paint;
 
-/// <summary>1回分の変更（レイヤーの矩形範囲の、変更前と変更後の RGBA16）。</summary>
+/// <summary>
+/// 1回分の変更（レイヤーの矩形範囲の、変更前と変更後の RGBA16）。
+/// 複数のレイヤーを一度に変えたとき（全レイヤーのクリア）は、残りを Also に入れて1回で戻す。
+/// </summary>
 public sealed record UndoEntry(PaintLayer Layer, Int32Rect Rect, ushort[] Before, ushort[] After)
 {
-    public long Bytes => (Before.LongLength + After.LongLength) * sizeof(ushort);
+    public IReadOnlyList<UndoEntry> Also { get; init; } = [];
+
+    public IEnumerable<UndoEntry> Parts => Also.Prepend(this);
+
+    public long Bytes => Parts.Sum(p => (p.Before.LongLength + p.After.LongLength) * sizeof(ushort));
+
+    public bool Touches(PaintLayer layer) => Parts.Any(p => p.Layer == layer);
 }
 
 /// <summary>ストローク単位のアンドゥ／リドゥ。メモリを使いすぎないよう、古いものから捨てる。</summary>
@@ -62,15 +71,15 @@ public sealed class UndoHistory
         while (node is not null)
         {
             var next = node.Next;
-            if (node.Value.Layer == layer)
+            if (node.Value.Touches(layer))
             {
                 _bytes -= node.Value.Bytes;
                 _undo.Remove(node);
             }
             node = next;
         }
-        var keep = _redo.Where(e => e.Layer != layer).Reverse().ToList();
-        foreach (var r in _redo.Where(e => e.Layer == layer)) _bytes -= r.Bytes;
+        var keep = _redo.Where(e => !e.Touches(layer)).Reverse().ToList();
+        foreach (var r in _redo.Where(e => e.Touches(layer))) _bytes -= r.Bytes;
         _redo.Clear();
         foreach (var e in keep) _redo.Push(e);
         Changed?.Invoke(this, EventArgs.Empty);

@@ -148,9 +148,18 @@ public partial class CutDirectionWindow : Window
         if (!Moving && EditEnd.IsChecked == true) EditStart.IsChecked = true;
         MotionPanel.IsEnabled = Moving;
         MoveEndLabel.Text = $"{MoveEndSlider.Value:0}%";
+        MoveTimeHint.Text = MoveTimeText(_cut.TotalMs, MoveEndSlider.Value / 100.0);
         LayoutStage();
         UpdateSummary();
         RebuildPreview();
+    }
+
+    /// <summary>「0.0秒 → 2.4秒で動く（カットの長さ 3.0秒）」</summary>
+    public static string MoveTimeText(long totalMs, double moveEnd)
+    {
+        var total = totalMs / 1000.0;
+        var end = total * Math.Clamp(moveEnd, 0, 1);
+        return string.Create(CultureInfo.InvariantCulture, $"0.0秒 → {end:0.0}秒で動く（カットの長さ {total:0.0}秒）");
     }
 
     private void UpdateSummary()
@@ -308,8 +317,7 @@ public partial class CutDirectionWindow : Window
         if (_loading) return;
         if (Moving && _end == _start)
         {
-            // 動かし始めたら、まずは少し寄るズームインにしておく（終了枠はあとで動かせる）
-            _end = CameraFraming.Clamp(_start with { Width = _start.Width * 0.8 }, _cw, _ch, _aspect);
+            // 終了枠は開始枠と同じ大きさ・位置から始め、編集の対象を終了枠にする（大きさは利用者が変えたときだけ変わる）
             EditEnd.IsChecked = true;
         }
         _cameraSet = true;
@@ -402,12 +410,13 @@ public partial class CutDirectionWindow : Window
         {
             Number = _cut.Number,
             Picture = _cut.Picture,
+            DialogueText = _cut.DialogueText,
             Time = _cut.Time,
             Camera = BuildCamera(),
             Transition = BuildTransition(),
         };
         _plan = PlaybackPlan.Build([temp], new SubtitleOptions { Enabled = false });
-        Preview.Renderer = new FrameRenderer(_plan, _video, _ => _bitmap, FontFamily, subtitles: false);
+        Preview.Renderer = new FrameRenderer(_plan, _video, _ => _bitmap, subtitles: null);
         PreviewSlider.Maximum = Math.Max(1, _plan.TotalMs);
         if (!_playing) ShowPreviewAt(PreviewSlider.Value);
     }

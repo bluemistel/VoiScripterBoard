@@ -3,12 +3,15 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Runtime.InteropServices;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using VoiScripterBoard.App.Services;
 using VoiScripterBoard.App.ViewModels;
 using VoiScripterBoard.Core.Models;
 using VoiScripterBoard.Core.Storage;
+using VoiScripterBoard.Paint;
 
 namespace VoiScripterBoard.App.Views;
 
@@ -77,6 +80,7 @@ public partial class MainWindow : Window
     {
         if (!ConfirmDiscard()) { e.Cancel = true; return; }
         SaveLayout();
+        ViewModel.Close();
     }
 
     /// <summary>未保存の変更があれば保存するか聞く。続けてよければ true。</summary>
@@ -101,16 +105,47 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+        // 文字の入力欄では、その欄の「元に戻す」を使う
+        var inText = e.OriginalSource is TextBox;
+        if (!inText && e.Key == Key.Z && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            ViewModel.Redo();
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.S && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            SaveProject(saveAs: true);
+            e.Handled = true;
+            return;
+        }
         if (Keyboard.Modifiers != ModifierKeys.Control) return;
         switch (e.Key)
         {
+            case Key.Z when !inText: ViewModel.Undo(); e.Handled = true; break;
+            case Key.Y when !inText: ViewModel.Redo(); e.Handled = true; break;
             case Key.S: SaveProject(saveAs: false); e.Handled = true; break;
             case Key.O: Open_Click(sender, e); e.Handled = true; break;
             case Key.N: New_Click(sender, e); e.Handled = true; break;
+            case Key.E when !inText: Export_Click(sender, e); e.Handled = true; break;
         }
     }
 
     // ===================== ファイル =====================
+
+    private void Undo_Click(object sender, RoutedEventArgs e) => ViewModel.Undo();
+
+    private void Redo_Click(object sender, RoutedEventArgs e) => ViewModel.Redo();
+
+    private void RevealProject_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.ProjectFile is not { } file || !File.Exists(file))
+        {
+            ViewModel.StatusMessage = "まだファイルに保存していません";
+            return;
+        }
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{file}\"") { UseShellExecute = true });
+    }
 
     private void New_Click(object sender, RoutedEventArgs e)
     {
@@ -121,16 +156,22 @@ public partial class MainWindow : Window
     private void Open_Click(object sender, RoutedEventArgs e)
     {
         if (!ConfirmDiscard()) return;
-        var dlg = new OpenFolderDialog { Title = "絵コンテのプロジェクトフォルダを開く" };
+        var dlg = new OpenFileDialog
+        {
+            Title = "絵コンテを開く",
+            Filter = $"絵コンテ（*{ProjectArchive.Extension}）|*{ProjectArchive.Extension}|以前のフォルダ形式（{ProjectStore.ProjectFileName}）|{ProjectStore.ProjectFileName}|すべてのファイル|*.*",
+        };
+        if (ViewModel.ProjectFile is { } current) dlg.InitialDirectory = Path.GetDirectoryName(current);
         if (dlg.ShowDialog(this) != true) return;
-        OpenFolder(dlg.FolderName);
+        OpenProject(dlg.FileName);
     }
 
-    private void OpenFolder(string folder)
+    /// <summary>絵コンテ（.vsboard、または以前のフォルダ形式）を開く。</summary>
+    public void OpenProject(string path)
     {
         try
         {
-            ViewModel.OpenProjectFolder(folder);
+            ViewModel.OpenProject(path);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException)
         {
@@ -144,19 +185,25 @@ public partial class MainWindow : Window
 
     private bool SaveProject(bool saveAs)
     {
-        var folder = ViewModel.ProjectFolder;
-        if (saveAs || folder is null)
+        var file = ViewModel.ProjectFile;
+        if (saveAs || file is null)
         {
-            var dlg = new OpenFolderDialog { Title = "保存先のフォルダを選ぶ（中にプロジェクトのファイルと絵を保存します）" };
+            var suggested = ViewModel.SuggestedSavePath;
+            var dlg = new SaveFileDialog
+            {
+                Title = "絵コンテを保存（絵もまとめて 1 つのファイルに保存します）",
+                Filter = $"絵コンテ（*{ProjectArchive.Extension}）|*{ProjectArchive.Extension}",
+                DefaultExt = ProjectArchive.Extension,
+                AddExtension = true,
+                FileName = suggested is null ? SafeFileName(ViewModel.Project.Name) : Path.GetFileName(suggested),
+            };
+            if (suggested is not null && Directory.Exists(Path.GetDirectoryName(suggested))) dlg.InitialDirectory = Path.GetDirectoryName(suggested);
             if (dlg.ShowDialog(this) != true) return false;
-            folder = dlg.FolderName;
-            // 関係のないファイルがあるフォルダなら、プロジェクト名のフォルダを作ってその中に保存する
-            if (!File.Exists(ProjectStore.ProjectFilePath(folder)) && Directory.EnumerateFileSystemEntries(folder).Any())
-                folder = Path.Combine(folder, SafeFileName(ViewModel.Project.Name));
+            file = dlg.FileName;
         }
         try
         {
-            ViewModel.Save(folder);
+            ViewModel.Save(file);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -185,7 +232,7 @@ public partial class MainWindow : Window
         Try(() => ViewModel.ImportScripts(dlg.FileNames), "台本を読み込めませんでした");
     }
 
-    private void More_Click(object sender, RoutedEventArgs e)
+    private void FileMenu_Click(object sender, RoutedEventArgs e)
     {
         RecentMenu.Items.Clear();
         foreach (var path in App.Settings.RecentProjects)
@@ -193,14 +240,14 @@ public partial class MainWindow : Window
             var item = new MenuItem { Header = path };
             item.Click += (_, _) =>
             {
-                if (ConfirmDiscard()) OpenFolder(path);
+                if (ConfirmDiscard()) OpenProject(path);
             };
             RecentMenu.Items.Add(item);
         }
         RecentMenu.IsEnabled = RecentMenu.Items.Count > 0;
-        MoreButton.ContextMenu.PlacementTarget = MoreButton;
-        MoreButton.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-        MoreButton.ContextMenu.IsOpen = true;
+        FileMenuButton.ContextMenu.PlacementTarget = FileMenuButton;
+        FileMenuButton.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        FileMenuButton.ContextMenu.IsOpen = true;
     }
 
     private void ImportVoiScripterJson_Click(object sender, RoutedEventArgs e)
@@ -210,6 +257,31 @@ public partial class MainWindow : Window
         Try(() => ViewModel.ImportVoiScripterProject(dlg.FileName), "読み込めませんでした");
     }
 
+    private void ImportPackage_Click(object sender, RoutedEventArgs e)
+    {
+        var ext = Core.Exchange.StoryboardPackage.Extension;
+        var dlg = new OpenFileDialog { Title = "絵コンテのパッケージを読み込む", Filter = $"絵コンテのパッケージ（*{ext}）|*{ext}|すべてのファイル|*.*" };
+        if (dlg.ShowDialog(this) != true) return;
+        ImportPackage(dlg.FileName);
+    }
+
+    public void ImportPackage(string path)
+    {
+        Mouse.OverrideCursor = Cursors.Wait;
+        try
+        {
+            ViewModel.ImportPackage(path);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, ex.Message, "読み込めませんでした", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            Mouse.OverrideCursor = null;
+        }
+    }
+
     private void ImportCharacters_Click(object sender, RoutedEventArgs e)
     {
         var dlg = new OpenFileDialog { Title = "VoiScripter のキャラクター設定 CSV", Filter = "CSV（*.csv）|*.csv|すべてのファイル|*.*" };
@@ -217,10 +289,16 @@ public partial class MainWindow : Window
         Try(() => ViewModel.ImportCharacterColors(dlg.FileName), "読み込めませんでした");
     }
 
-    private void ToggleTheme_Click(object sender, RoutedEventArgs e)
+    private void Settings_Click(object sender, RoutedEventArgs e)
     {
-        App.SetTheme(App.IsDark ? "Light" : "Dark");
-        ViewModel.RebuildScriptItems();
+        var overrides = ViewModel.Project.AllCuts().Count(c => c.Time.SilenceGapMs is not null);
+        var wasDark = App.IsDark;
+        var ok = SettingsDialog.Show(this, App.Settings, ViewModel.Project.SpeakerColors, overrides, ViewModel.ResetGapOverrides);
+        if (App.IsDark != wasDark) ViewModel.RebuildScriptItems();
+        if (!ok) return;
+        ViewModel.ApplyTimingSettings();
+        App.Settings.Save();
+        ViewModel.StatusMessage = "設定を変えました";
     }
 
     // ===================== カメラ・場面転換・プレビュー =====================
@@ -247,7 +325,7 @@ public partial class MainWindow : Window
         if (window.ShowDialog() != true) return;
         cut.Camera = window.ResultCamera;
         cut.Transition = window.ResultTransition;
-        ViewModel.IsDirty = true;
+        ViewModel.CommitChange();
     }
 
     private void Preview_Click(object sender, RoutedEventArgs e) => OpenPreview(ViewModel.SelectedCut);
@@ -271,19 +349,23 @@ public partial class MainWindow : Window
     private void Export_Click(object sender, RoutedEventArgs e)
     {
         var project = ViewModel.Project;
-        if (!project.AllCuts().Any())
+        if (!project.AllCuts().Any() && !project.Scripts.Any(s => s.Lines.Count > 0))
         {
             MessageBox.Show(this, "まだカットがありません。台本の行を選んでカットを作ってから書き出してください。", "書き出し");
             return;
         }
-        var request = ExportDialog.Show(this, project, ViewModel.SelectedScene, App.Settings);
+        var request = ExportDialog.Show(this, project, ViewModel.SelectedScene, App.Settings, ViewModel.SelectedScript, ViewModel.SelectedCut);
         if (request is null) return;
         App.Settings.Save();
 
         var exporter = CreateExporter();
-        var baseName = SafeFileName(project.Name);
+        // 書き出すファイルの名前は、保存した絵コンテのファイル名（まだなら絵コンテの名前）から作る
+        var sourceName = ViewModel.ProjectFile is { } projectPath ? SafeFileName(Path.GetFileNameWithoutExtension(projectPath)) : SafeFileName(project.Name);
+        var baseName = sourceName;
         if (request.Scenes.Count == 1 && project.Scenes.Count > 1) baseName += "_" + SafeFileName(request.Scenes[0].Name);
-        var initialDir = App.Settings.LastExportFolder is { } last && Directory.Exists(last) ? last : ViewModel.ProjectFolder;
+        if (request.SingleCut is { } single) baseName += $"_C{single.Number:000}";
+        var initialDir = App.Settings.LastExportFolder is { } last && Directory.Exists(last) ? last
+            : ViewModel.ProjectFile is { } projectFile ? Path.GetDirectoryName(projectFile) : null;
 
         string? target = null;
         string summary;
@@ -291,6 +373,38 @@ public partial class MainWindow : Window
         {
             switch (request.Format)
             {
+                case ExportFormat.Package:
+                {
+                    var dlg = new SaveFileDialog
+                    {
+                        Title = "VoiScripter 用の絵コンテを書き出す",
+                        Filter = $"絵コンテのパッケージ（*{Core.Exchange.StoryboardPackage.Extension}）|*{Core.Exchange.StoryboardPackage.Extension}",
+                        FileName = baseName + Core.Exchange.StoryboardPackage.Extension,
+                        InitialDirectory = initialDir ?? "",
+                    };
+                    if (dlg.ShowDialog(this) != true) return;
+                    var cuts = RunBusy(() => exporter.ExportPackage(request.Scenes, dlg.FileName, SettingsDialog.AppVersion));
+                    target = dlg.FileName;
+                    summary = $"VoiScripter 用の絵コンテ（{cuts} カット）を書き出しました。\n{dlg.FileName}";
+                    break;
+                }
+                case ExportFormat.Script:
+                {
+                    var lines = request.ScriptSource == ScriptExportSource.CurrentScript && ViewModel.SelectedScript is { } script
+                        ? script.Lines.ToList()
+                        : Core.Script.ScriptSync.FromCuts(request.Scenes.SelectMany(s => s.Cuts), request.ScriptIncludeAction).Lines;
+                    var name = request.ScriptSource == ScriptExportSource.CurrentScript && ViewModel.SelectedScript is { } named ? named.Name
+                        : request.Scenes.Count == 1 ? request.Scenes[0].Name : "カット";
+                    if (lines.Count == 0)
+                    {
+                        MessageBox.Show(this, "書き出す台詞がありません。", "書き出し");
+                        return;
+                    }
+                    if (SaveScript(lines, name, initialDir) is not { } saved) return;
+                    target = saved;
+                    summary = $"台本を書き出しました（{lines.Count} 行）。\n{saved}";
+                    break;
+                }
                 case ExportFormat.Ymmp:
                 {
                     var dlg = new SaveFileDialog { Title = "YMM4 プロジェクトを書き出す", Filter = "YMM4 プロジェクト（*.ymmp）|*.ymmp", FileName = baseName + ".ymmp", InitialDirectory = initialDir ?? "" };
@@ -318,7 +432,8 @@ public partial class MainWindow : Window
                     if (dlg.ShowDialog(this) != true) return;
                     var plan = Core.Export.PlaybackPlan.Build(request.Scenes.SelectMany(s => s.Cuts),
                         new Core.Export.SubtitleOptions { Enabled = request.VideoSubtitles, WithoutSpeaker = request.YmmpOptions.SubtitleWithoutSpeaker });
-                    if (!VideoExportWindow.Run(this, plan, project.Video, exporter, ((FontFamily)FindResource("UiFont")).Source, request.VideoSubtitles, ffmpeg, dlg.FileName))
+                    if (!VideoExportWindow.Run(this, plan, project.Video, exporter, request.VideoSubtitles ? App.Settings.Subtitle : null,
+                            project.SpeakerColors, ffmpeg, dlg.FileName))
                         return;
                     target = dlg.FileName;
                     summary = $"動画を書き出しました（{CutTiming.Format(plan.TotalMs)}）。\n{dlg.FileName}";
@@ -341,11 +456,11 @@ public partial class MainWindow : Window
                     if (dlg.ShowDialog(this) != true) return;
                     var files = RunBusy(() => isSheet
                         ? exporter.ExportSheetPngs(request.Scenes, dlg.FolderName, baseName)
-                        : exporter.ExportCutImages(request.Scenes, dlg.FolderName));
+                        : exporter.ExportCutImages(request.Scenes, dlg.FolderName, sourceName));
                     target = files.FirstOrDefault();
                     summary = isSheet
                         ? $"絵コンテシートを {files.Count} 枚の画像で書き出しました。\n{dlg.FolderName}"
-                        : $"カットの画像を {files.Count} 枚書き出しました（C001.png〜）。\n{dlg.FolderName}";
+                        : $"カットの画像を {files.Count} 枚書き出しました（{Path.GetFileName(files.FirstOrDefault() ?? "")} など）。\n{dlg.FolderName}";
                     break;
                 }
                 default:
@@ -393,6 +508,31 @@ public partial class MainWindow : Window
 
     // ===================== シーン =====================
 
+    private void AddScene_Click(object sender, RoutedEventArgs e)
+    {
+        var name = InputDialog.Show(this, "新しいシーン", "シーン名", ViewModel.NextSceneName());
+        if (name is null) return;
+        ViewModel.AddScene(name);
+        if (SceneTabs.SelectedItem is not null) SceneTabs.ScrollIntoView(SceneTabs.SelectedItem);
+    }
+
+    // ===================== 台本の切り替え =====================
+
+    private void RenameScript_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.SelectedScript is not { } script) return;
+        var name = InputDialog.Show(this, "台本の名前を変更", "台本の名前", script.Name);
+        if (name is not null) ViewModel.RenameScript(script, name);
+    }
+
+    private void RemoveScript_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.SelectedScript is not { } script) return;
+        if (MessageBox.Show(this, $"台本「{script.Name}」を外しますか？\nこの台本から作ったカットはそのまま残ります。", "台本を外す",
+                MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
+            ViewModel.RemoveScript(script);
+    }
+
     private void RenameScene_Click(object sender, RoutedEventArgs e)
     {
         if (ViewModel.SelectedScene is not { } scene) return;
@@ -414,11 +554,18 @@ public partial class MainWindow : Window
 
     private void CreateCut_Click(object sender, RoutedEventArgs e) => CreateCutFromSelection();
 
-    private void ScriptList_KeyDown(object sender, KeyEventArgs e)
+    private void AppendToCut_Click(object sender, RoutedEventArgs e) => AppendSelectionToCut();
+
+    /// <summary>選んだ行を、絵コンテ表で選んでいるカットの DIALOGUE（ト書きは ACTION）に足す。</summary>
+    private void AppendSelectionToCut()
     {
-        if (e.Key != Key.Enter) return;
-        CreateCutFromSelection();
-        e.Handled = true;
+        var selected = ScriptList.SelectedItems.OfType<ScriptLineItem>().ToList();
+        if (selected.Count == 0)
+        {
+            ViewModel.StatusMessage = "台本の行を選んでください（Shift/Ctrl で範囲・複数選択）";
+            return;
+        }
+        if (ViewModel.AppendToSelectedCut(selected) && ViewModel.SelectedCut is { } cut) CutGrid.ScrollIntoView(cut);
     }
 
     private void CreateCutFromSelection()
@@ -491,7 +638,11 @@ public partial class MainWindow : Window
             ViewModel.DeleteCut(c);
     }
 
-    private void ClearAudio_Click(object sender, RoutedEventArgs e) => ViewModel.SelectedCut?.Time.ClearClips();
+    private void ClearAudio_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.SelectedCut?.Time.ClearClips();
+        ViewModel.CommitChange();
+    }
 
     private void CutGrid_PreviewKeyDown(object sender, KeyEventArgs e)
     {
@@ -505,6 +656,16 @@ public partial class MainWindow : Window
         else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Delete)
         {
             DeleteCut_Click(sender, e);
+            e.Handled = true;
+        }
+        else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.V)
+        {
+            PasteImage();
+            e.Handled = true;
+        }
+        else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.C)
+        {
+            CopyPicture(c);
             e.Handled = true;
         }
     }
@@ -532,6 +693,25 @@ public partial class MainWindow : Window
     {
         e.Effects = e.Data.GetDataPresent(CutDragFormat) ? DragDropEffects.Move : DragDropEffects.None;
         e.Handled = true;
+    }
+
+    /// <summary>カットをドラッグして表の上端・下端に近づけたら、表を自動でスクロールする（端に近いほど速く）。</summary>
+    private void CutGrid_PreviewDragOver(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(CutDragFormat) || Services.RightDragScroll.FindViewer(CutGrid) is not { } viewer) return;
+        var y = e.GetPosition(viewer).Y;
+        var step = AutoScrollStep(y, viewer.ActualHeight);
+        if (step != 0) viewer.ScrollToVerticalOffset(viewer.VerticalOffset + step);
+    }
+
+    /// <summary>端から <c>edge</c> px の中に入ったら、端に近いほど大きく（最大 <c>max</c> px）動かす。</summary>
+    public static double AutoScrollStep(double y, double height, double edge = 56, double max = 28)
+    {
+        if (height <= 0) return 0;
+        edge = Math.Min(edge, height / 3);
+        if (y < edge) return -max * (1 - Math.Max(0, y) / edge);
+        if (y > height - edge) return max * (1 - Math.Max(0, height - y) / edge);
+        return 0;
     }
 
     private void CutGrid_Drop(object sender, DragEventArgs e)
@@ -569,23 +749,275 @@ public partial class MainWindow : Window
         window.ShowDialog();
     }
 
+    // ----- ほかのソフトで描いた画像の取り込み（ドロップ・ファイル選択・貼り付け） -----
+
+    private static string[] ImageFiles(IDataObject data)
+    {
+        try
+        {
+            return data.GetData(DataFormats.FileDrop) is string[] files ? files.Where(ImageImport.IsImageFile).ToArray() : [];
+        }
+        catch (Exception ex) when (ex is COMException or OutOfMemoryException)
+        {
+            return [];
+        }
+    }
+
+    private static bool HasImage(IDataObject data) =>
+        ImageFiles(data).Length > 0 || data.GetDataPresent(DataFormats.Bitmap);
+
+    private void Picture_DragOver(object sender, DragEventArgs e)
+    {
+        // カットの並べ替えなど、画像でないドラッグは表へそのまま流す
+        if (e.Data.GetDataPresent(CutDragFormat) || !HasImage(e.Data)) return;
+        e.Effects = DragDropEffects.Copy;
+        SetDropHint(sender, true);
+        e.Handled = true;
+    }
+
+    private void Picture_DragLeave(object sender, DragEventArgs e) => SetDropHint(sender, false);
+
+    private void Picture_Drop(object sender, DragEventArgs e)
+    {
+        SetDropHint(sender, false);
+        if (e.Data.GetDataPresent(CutDragFormat) || (sender as FrameworkElement)?.DataContext is not Cut cut) return;
+        var files = ImageFiles(e.Data);
+        if (files.Length > 0)
+        {
+            e.Handled = true;
+            ImportImageFile(cut, files[0], files.Length);
+        }
+        else if (TryGetBitmap(e.Data) is { } bitmap)
+        {
+            e.Handled = true;
+            ImportImage(cut, bitmap, "画像");
+        }
+    }
+
+    private static void SetDropHint(object sender, bool visible)
+    {
+        if ((sender as Border)?.Child is not Grid grid) return;
+        var hint = grid.Children.OfType<Border>().FirstOrDefault(b => b.Name == "DropHint");
+        if (hint is not null) hint.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static BitmapSource? TryGetBitmap(IDataObject data) => ClipboardImage.TryGet(data);
+
+    private void ImportImageMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.SelectedCut is not { } cut) return;
+        var exts = string.Join(";", ImageImport.Extensions.Select(x => "*" + x));
+        var dlg = new OpenFileDialog { Title = $"カット {cut.Number} に取り込む画像", Filter = $"画像|{exts}|すべてのファイル|*.*" };
+        if (dlg.ShowDialog(this) != true) return;
+        ImportImageFile(cut, dlg.FileName, 1);
+    }
+
+    private void PasteImageMenu_Click(object sender, RoutedEventArgs e) => PasteImage();
+
+    // ----- カットの絵のコピー・貼り付け -----
+
+    private const string PictureClipboardFormat = "VoiScripterBoard.Picture";
+    private CopiedPicture? _copiedPicture;
+
+    private void CopyPictureIcon_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not Cut cut) return;
+        ViewModel.SelectedCut = cut;
+        CopyPicture(cut);
+        e.Handled = true;
+    }
+
+    private void CopyPictureMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.SelectedCut is { } cut) CopyPicture(cut);
+    }
+
+    /// <summary>
+    /// カットの絵をコピーする。アプリの中ではレイヤーごと覚え、クリップボードには統合した画像も入れる
+    /// （ほかのソフトにも貼り付けられる）。
+    /// </summary>
+    private void CopyPicture(Cut cut)
+    {
+        if (PictureStore.Copy(ViewModel.WorkingFolder, cut) is not { } copied)
+        {
+            ViewModel.StatusMessage = $"カット {cut.Number} にはまだ絵がありません";
+            return;
+        }
+        _copiedPicture = copied;
+        var data = new DataObject();
+        data.SetData(PictureClipboardFormat, copied.Token);
+        try
+        {
+            var flat = ViewModel.ToAbsolute(cut.Picture.FlatFile!);
+            if (File.Exists(flat))
+            {
+                data.SetData("PNG", new MemoryStream(File.ReadAllBytes(flat)));
+                if (ImageIo.LoadForDisplay(flat) is { } bmp) data.SetImage(bmp);
+            }
+            Clipboard.SetDataObject(data, copy: true);
+        }
+        catch (Exception ex) when (ex is COMException or IOException or ExternalException)
+        {
+            // クリップボードが使えなくても、アプリの中での貼り付けはできる
+        }
+        ViewModel.StatusMessage = $"カット {cut.Number} の絵をコピーしました。貼り付けたいカットを選んで Ctrl+V";
+    }
+
+    /// <summary>クリップボードの中身が、このウィンドウでコピーした絵なら返す。</summary>
+    private CopiedPicture? CopiedPictureOnClipboard(IDataObject? data)
+    {
+        if (_copiedPicture is not { } copied || data is null) return null;
+        try
+        {
+            return data.GetDataPresent(PictureClipboardFormat) && data.GetData(PictureClipboardFormat) as string == copied.Token ? copied : null;
+        }
+        catch (COMException)
+        {
+            return null;
+        }
+    }
+
+    private void PastePicture(Cut cut, CopiedPicture copied)
+    {
+        if (!PictureStore.IsAvailable(copied))
+        {
+            MessageBox.Show(this, "コピーした絵のファイルが見つかりません（別の絵コンテを開いたあとなど）。もう一度コピーしてください。",
+                "絵の貼り付け", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        ViewModel.SelectedCut = cut;
+        if (PicturePasteDialog.Ask(this, copied, cut) is not { } options) return;
+        var hadCamera = cut.Camera.IsSet;
+        Mouse.OverrideCursor = Cursors.Wait;
+        try
+        {
+            PictureStore.Paste(ViewModel.WorkingFolder, cut, copied, options);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException)
+        {
+            MessageBox.Show(this, ex.Message, "絵を貼り付けられませんでした", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        finally
+        {
+            Mouse.OverrideCursor = null;
+        }
+        ViewModel.PictureChanged();
+        var how = options.Mode switch
+        {
+            PicturePasteMode.Replace => "複製しました",
+            PicturePasteMode.Overlay => "上に重ねました",
+            _ => "下絵にしました",
+        };
+        var camera = hadCamera && !cut.Camera.IsSet ? "。キャンバスの大きさが変わったのでカメラ設定を外しました" : "";
+        ViewModel.StatusMessage = $"カット {copied.SourceNumber} の絵をカット {cut.Number} に{how}（Ctrl+Z で元に戻せます）{camera}";
+    }
+
+    private void PasteImage()
+    {
+        if (ViewModel.SelectedCut is not { } cut) return;
+        IDataObject? data;
+        try
+        {
+            data = Clipboard.GetDataObject();
+        }
+        catch (COMException)
+        {
+            data = null;
+        }
+        if (CopiedPictureOnClipboard(data) is { } copied)
+        {
+            PastePicture(cut, copied);
+            return;
+        }
+        var files = data is null ? [] : ImageFiles(data);
+        if (files.Length > 0)
+        {
+            ImportImageFile(cut, files[0], files.Length);
+            return;
+        }
+        if (data is not null && TryGetBitmap(data) is { } bitmap)
+        {
+            ImportImage(cut, bitmap, "貼り付けた画像");
+            return;
+        }
+        ViewModel.StatusMessage = "クリップボードに画像がありません";
+    }
+
+    private void ImportImageFile(Cut cut, string path, int fileCount)
+    {
+        BitmapSource image;
+        try
+        {
+            image = ImageImport.Load(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException
+                                       or InvalidOperationException or COMException or OverflowException)
+        {
+            MessageBox.Show(this,
+                $"{Path.GetFileName(path)} を画像として読めませんでした。\nPNG や JPEG で書き出したものをドロップしてください。\n\n{ex.Message}",
+                "画像の取り込み", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        ImportImage(cut, image, PictureStore.LayerNameFor(path),
+            fileCount > 1 ? $"。{fileCount} 枚ドロップされたので 1 枚目（{Path.GetFileName(path)}）だけ使いました" : "");
+    }
+
+    private void ImportImage(Cut cut, BitmapSource image, string layerName, string note = "")
+    {
+        ViewModel.SelectedCut = cut;
+        var mode = ImageImportMode.Replace;
+        if (!cut.Picture.IsEmpty)
+        {
+            if (ImageImportDialog.Ask(this, cut) is not { } chosen) return;
+            mode = chosen;
+        }
+
+        var hadCamera = cut.Camera.IsSet;
+        Mouse.OverrideCursor = Cursors.Wait;
+        try
+        {
+            PictureStore.Import(ViewModel.WorkingFolder, cut, image, layerName, mode);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, ex.Message, "画像を取り込めませんでした", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        finally
+        {
+            Mouse.OverrideCursor = null;
+        }
+        ViewModel.PictureChanged();
+        // 描画画面の「最近の画像」から、ほかのカットでもすぐ使えるようにする
+        ViewModel.RecentImages.Add(image, layerName);
+
+        var pic = cut.Picture;
+        var what = mode == ImageImportMode.AddLayer ? "画像をレイヤーとして重ねました" : $"画像を取り込みました（{pic.CanvasWidth}×{pic.CanvasHeight}）";
+        var camera = hadCamera && !cut.Camera.IsSet ? "。キャンバスの大きさが変わったのでカメラ設定を外しました" : "";
+        ViewModel.StatusMessage = $"カット {cut.Number}: {what}{note}{camera}";
+    }
+
     // ===================== TIME =====================
 
     private void Time_DragOver(object sender, DragEventArgs e)
     {
+        // カットの並べ替えは表へそのまま流す
+        if (e.Data.GetDataPresent(CutDragFormat)) return;
         e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
 
     private void Time_Drop(object sender, DragEventArgs e)
     {
+        if (e.Data.GetDataPresent(CutDragFormat)) return;
         if (e.Data.GetData(DataFormats.FileDrop) is not string[] files || CutFrom(sender) is not { } cut) return;
         e.Handled = true;
         var failed = ViewModel.AddAudio(cut, files);
         if (failed.Count > 0)
             MessageBox.Show(this, "次のファイルは音声として読めませんでした:\n" + string.Join("\n", failed),
                 "音声の追加", MessageBoxButton.OK, MessageBoxImage.Information);
-        ViewModel.StatusMessage = $"カット {cut.Number}: 音声 {files.Length - failed.Count} 件を追加（合計 {CutTiming.Format(cut.Time.TotalMs)}）";
+        ViewModel.StatusMessage = $"カット {cut.Number}: 音声 {files.Length - failed.Count} 件を追加（合計 {CutTiming.Format(cut.TotalMs)}）";
     }
 
     private void RemoveClip_Click(object sender, RoutedEventArgs e)

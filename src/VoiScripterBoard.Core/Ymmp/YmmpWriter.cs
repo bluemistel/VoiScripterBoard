@@ -26,7 +26,14 @@ public sealed class YmmpExportOptions
     /// <summary>字幕から「話者「…」」の話者名とかぎかっこを外す。</summary>
     public bool SubtitleWithoutSpeaker { get; set; } = true;
 
-    public string SubtitleFont { get; set; } = "BIZ UDPゴシック";
+    /// <summary>字幕の見た目（フォント・大きさ・色・位置）。</summary>
+    public SubtitleStyle Style { get; set; } = new();
+
+    /// <summary>話者名 → 色。縁取りを話者の色にするときに使う。</summary>
+    public IReadOnlyDictionary<string, string>? SpeakerColors { get; set; }
+
+    /// <summary>待ち時間・余韻。null ならアプリの設定（<see cref="CutTiming.Defaults"/>）。</summary>
+    public TimingDefaults? Timing { get; set; }
 }
 
 /// <summary>書き出す1カット。画像は呼び出し側で用意したファイル（キャンバス全体の絵）。</summary>
@@ -86,7 +93,8 @@ public static class YmmpWriter
         var fps = Math.Max(1, video.Fps);
         var cuts = scenes.SelectMany(s => s.Cuts).ToList();
         var byCut = cuts.ToDictionary(c => c.Cut);
-        var plan = PlaybackPlan.Build(cuts.Select(c => c.Cut), new SubtitleOptions { Enabled = options.IncludeSubtitles, WithoutSpeaker = options.SubtitleWithoutSpeaker });
+        var plan = PlaybackPlan.Build(cuts.Select(c => c.Cut),
+            new SubtitleOptions { Enabled = options.IncludeSubtitles, WithoutSpeaker = options.SubtitleWithoutSpeaker }, options.Timing);
 
         // レイヤー: 絵 → 場面切り替え（クロスフェード）→ 字幕 → 音声。場面切り替えは下のレイヤーにだけ効く
         var next = ImageLayer + 1;
@@ -112,7 +120,7 @@ public static class YmmpWriter
         foreach (var sub in plan.Subtitles)
         {
             var s = F(sub.StartMs);
-            items.Add(TextItem(sub.Text, s, Math.Max(1, F(sub.EndMs) - s), textLayer, video, options));
+            items.Add(TextItem(sub, s, Math.Max(1, F(sub.EndMs) - s), textLayer, video, options));
         }
 
         foreach (var a in plan.Audio)
@@ -221,16 +229,20 @@ public static class YmmpWriter
     /// <summary>「ずんだもん「こんにちは」」→「こんにちは」。形式が違えばそのまま。</summary>
     public static string StripSpeaker(string line) => PlaybackPlan.StripSpeaker(line);
 
-    private static JsonObject TextItem(string text, long frame, long length, int layer, ProjectVideoSettings video, YmmpExportOptions options)
+    private static JsonObject TextItem(PlanSubtitle sub, long frame, long length, int layer, ProjectVideoSettings video, YmmpExportOptions options)
     {
         var item = YmmpTemplates.TextItem();
+        var style = options.Style;
+        var text = sub.Text;
         var scale = video.Height / 1080.0;
-        var fontSize = Math.Round(60 * scale, 1);
+        var fontSize = Math.Round(Math.Max(1, style.FontSize) * scale, 1);
         var lineCount = text.Split('\n').Length;
-        // サンプルと同じく画面下寄り。複数行は中央揃えなので上にずらす
-        var y = Math.Round(480.4 * scale - (lineCount - 1) * fontSize * 1.13 / 2, 1);
+        // 既定はサンプルと同じく画面下寄り（中心が下から 59.6px）。複数行は中央揃えなので上にずらす
+        var y = Math.Round((540 - style.BottomOffset) * scale - (lineCount - 1) * fontSize * 1.13 / 2, 1);
         item["Text"] = text;
-        item["Font"] = options.SubtitleFont;
+        item["Font"] = style.FontFamily;
+        item["FontColor"] = SubtitleStyle.ToArgb(style.TextColor, "#000000");
+        item["StyleColor"] = SubtitleStyle.ToArgb(style.OutlineFor(sub.Speaker, options.SpeakerColors), "#FFFFFF");
         SetValue(item, "FontSize", fontSize);
         SetValue(item, "MaxWidth", video.Width);
         SetValue(item, "Y", y);

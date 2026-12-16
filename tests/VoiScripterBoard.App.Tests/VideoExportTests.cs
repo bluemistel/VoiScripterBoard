@@ -88,7 +88,7 @@ public class VideoExportTests
             images[pan] = panBmp;
 
             var plan = PlaybackPlan.Build([red, blue, pan]);
-            var renderer = new FrameRenderer(plan, Video, c => images[c], new FontFamily("Yu Gothic UI"), subtitles: false);
+            var renderer = new FrameRenderer(plan, Video, c => images[c], subtitles: null);
 
             Assert.Equal(Colors.Black, Sample(renderer, 0));                       // フェードインの頭は黒
             Assert.InRange(Sample(renderer, 250).R, 110, 145);                      // 半分
@@ -133,7 +133,7 @@ public class VideoExportTests
             Assert.Equal(2800, plan.TotalMs);
 
             var output = Path.Combine(dir, "out.mp4");
-            RunSta(() => VideoExporter.Export(plan, Video, _ => null, "Yu Gothic UI", true, ffmpeg, output, null, CancellationToken.None));
+            RunSta(() => VideoExporter.Export(plan, Video, _ => null, new SubtitleStyle { FontFamily = "Yu Gothic UI" }, null, ffmpeg, output, null, CancellationToken.None));
             Assert.True(File.Exists(output));
 
             if (File.Exists(ffprobe))

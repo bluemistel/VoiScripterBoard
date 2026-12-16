@@ -8,3 +8,5 @@ TestResults/
 /out/
 # YMM4 のプロジェクト（個人のパスが入るので管理しない）
 *.ymmp
+# 配布用 zip（build/package.ps1 の出力）
+/dist/

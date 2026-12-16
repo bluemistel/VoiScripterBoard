@@ -1,0 +1,128 @@
+<Window x:Class="VoiScripterBoard.App.Views.VoiceAssignWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:VoiScripterBoard.App.ViewModels"
+        xmlns:voice="clr-namespace:VoiScripterBoard.Core.Voice;assembly=VoiScripterBoard.Core"
+        xmlns:conv="clr-namespace:VoiScripterBoard.App.Converters"
+        Title="音声を割り当て" Width="1240" Height="800" MinWidth="900" MinHeight="520"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        FontFamily="{StaticResource UiFont}" FontSize="13"
+        Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource FgBrush}">
+    <Window.Resources>
+        <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+        <conv:EmptyToCollapsedConverter x:Key="EmptyToCollapsed" />
+    </Window.Resources>
+    <DockPanel>
+        <!-- 上: フォルダ・対象 -->
+        <Border DockPanel.Dock="Top" Background="{DynamicResource PanelBrush}" Padding="16,12"
+                BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,0,0,1">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="フォルダを変える…" Click="ChangeFolder_Click" />
+                    <TextBlock Text="フォルダ" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <TextBlock Text="{Binding Folder}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Folder}" />
+                </DockPanel>
+                <WrapPanel Margin="0,12,0,0">
+                    <RadioButton Content="すべてのシーンのカット" GroupName="scope" IsChecked="{Binding AllScenes}" Margin="0,0,14,6" />
+                    <RadioButton x:Name="CurrentSceneRadio" Content="今のシーンのカット" GroupName="scope" Margin="0,0,28,6" />
+                    <CheckBox Content="サブフォルダも探す" IsChecked="{Binding IncludeSubfolders}" Margin="0,0,28,6" />
+                    <CheckBox Content="確かめる行だけ表示" IsChecked="{Binding OnlyNeedsCheck}" Margin="0,0,0,6"
+                              ToolTip="要確認・音声なし・ずれの行だけを出します" />
+                </WrapPanel>
+                <WrapPanel Margin="0,6,0,0">
+                    <CheckBox Content="音声がもうあるカットも置き換える" IsChecked="{Binding ReplaceExisting}" Margin="0,0,28,6" />
+                    <CheckBox Content="台詞を txt の文で置き換える" IsChecked="{Binding UpdateText}" Margin="0,0,0,6"
+                              ToolTip="録るときに直した台詞を、DIALOGUE と台本に反映します。&#x0a;文が違う台詞だけが変わり、DIALOGUE の話者はそのまま残ります。&#x0a;台本の行は、カットのもとになった行の数が DIALOGUE の行の数と同じときだけ変わります" />
+                </WrapPanel>
+                <TextBlock Text="{Binding Summary}" Style="{StaticResource SubText}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DestructiveBrush}" Margin="0,4,0,0"
+                           Visibility="{Binding Error, Converter={StaticResource EmptyToCollapsed}}" />
+            </StackPanel>
+        </Border>
+
+        <!-- 下: 適用 -->
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}" Padding="16,12"
+                BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="適用" Style="{StaticResource PrimaryButton}" MinWidth="96" Margin="0,0,8,0" Click="Apply_Click" IsDefault="True" />
+                <Button Content="キャンセル" MinWidth="88" IsCancel="True" />
+            </StackPanel>
+        </Border>
+
+        <Grid Margin="16,12,16,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="300" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 台詞 → 音声 -->
+            <Border CornerRadius="10" Background="{DynamicResource BlockBrush}" BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="1">
+                <DataGrid x:Name="RowsGrid" ItemsSource="{Binding RowsView}" Style="{StaticResource StoryboardGrid}"
+                          ColumnHeaderStyle="{StaticResource StoryboardHeader}" RowStyle="{StaticResource StoryboardRow}"
+                          CellStyle="{StaticResource StoryboardCell}" EnableRowVirtualization="True"
+                          ScrollViewer.CanContentScroll="True" VirtualizingPanel.ScrollUnit="Item">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="CUT" Width="56">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate DataType="{x:Type vm:VoiceRow}">
+                                    <TextBlock Text="{Binding CutLabel}" FontWeight="Bold" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="台詞" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate DataType="{x:Type vm:VoiceRow}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Speaker}" Style="{StaticResource SubText}" FontSize="11" />
+                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="割り当てる音声（txt の文）" Width="1.2*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate DataType="{x:Type vm:VoiceRow}">
+                                    <ComboBox VerticalAlignment="Top" ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                              ToolTip="{Binding Selected.ToolTip}" MaxDropDownHeight="360">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:VoiceChoice}">
+                                                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" MaxWidth="520" ToolTip="{Binding ToolTip}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="状態" Width="84">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate DataType="{x:Type vm:VoiceRow}">
+                                    <Border CornerRadius="6" Padding="6,1" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,3,0,0" Background="{Binding StatusBrush}" ToolTip="{Binding StatusTip}">
+                                        <TextBlock Text="{Binding Status}" Foreground="White" FontSize="11.5" FontWeight="Bold" />
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+
+            <!-- どの台詞にも割り当てていない音声 -->
+            <DockPanel Grid.Column="2">
+                <TextBlock DockPanel.Dock="Top" Text="割り当てていない音声" Style="{StaticResource SectionLabel}" Margin="0,0,0,2" />
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource SubText}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"
+                           Text="アドリブ・録り直し・台本にない台詞など" />
+                <ListBox ItemsSource="{Binding Unassigned}" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource PlainListItem}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type voice:VoiceFile}">
+                            <StackPanel Margin="8,5" ToolTip="{Binding Path}">
+                                <TextBlock Text="{Binding Speaker}" Style="{StaticResource SubText}" FontSize="11" />
+                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</Window>

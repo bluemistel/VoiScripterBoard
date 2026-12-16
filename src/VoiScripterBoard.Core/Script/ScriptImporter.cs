@@ -57,25 +57,25 @@ public static class ScriptImporter
         return lines;
     }
 
-    /// <summary>台本ファイルを1つ読み込んで1シーンにする。</summary>
-    public static Scene ImportFile(string path, ScriptImportOptions? options = null, string? sceneName = null)
+    /// <summary>台本ファイルを1つ読み込む。</summary>
+    public static ScriptBook ImportFile(string path, ScriptImportOptions? options = null, string? name = null)
     {
         var text = ReadText(File.ReadAllBytes(path));
-        var scene = new Scene { Name = sceneName ?? SceneNameFromFileName(Path.GetFileNameWithoutExtension(path)) };
-        foreach (var line in Parse(text, options)) scene.Lines.Add(line);
-        return scene;
+        var script = new ScriptBook { Name = name ?? SceneNameFromFileName(Path.GetFileNameWithoutExtension(path)) };
+        foreach (var line in Parse(text, options)) script.Lines.Add(line);
+        return script;
     }
 
     /// <summary>
-    /// 複数の台本ファイルを読み込む。1ファイル = 1シーン。
-    /// VoiScripter のシーン別出力（{プロジェクト}_{シーン}_full.csv）は、共通の先頭部分を外してシーン名にする。
+    /// 複数の台本ファイルを読み込む。1ファイル = 1台本。
+    /// VoiScripter のシーン別出力（{プロジェクト}_{シーン}_full.csv）は、共通の先頭部分を外して台本の名前にする。
     /// </summary>
-    public static List<Scene> ImportFiles(IReadOnlyList<string> paths, ScriptImportOptions? options = null)
+    public static List<ScriptBook> ImportFiles(IReadOnlyList<string> paths, ScriptImportOptions? options = null)
     {
         var names = SceneNamesForFiles(paths.Select(p => Path.GetFileNameWithoutExtension(p)).ToList());
-        var scenes = new List<Scene>();
-        for (var i = 0; i < paths.Count; i++) scenes.Add(ImportFile(paths[i], options, names[i]));
-        return scenes;
+        var scripts = new List<ScriptBook>();
+        for (var i = 0; i < paths.Count; i++) scripts.Add(ImportFile(paths[i], options, names[i]));
+        return scripts;
     }
 
     /// <summary>UTF-8（BOM あり/なし）として読み、UTF-8 として不正なら Shift_JIS で読む。</summary>

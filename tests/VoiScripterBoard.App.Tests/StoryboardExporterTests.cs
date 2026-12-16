@@ -74,8 +74,8 @@ public class StoryboardExporterTests
                 var scenes = project.Scenes.ToList();
 
                 // カット画像: 動画サイズで、横長の絵は中央（赤と青の境目）を切り出す。絵のないカットは白
-                var files = exporter.ExportCutImages(scenes, Path.Combine(dir, "out"));
-                Assert.Equal(["C001.png", "C002.png"], files.Select(Path.GetFileName));
+                var files = exporter.ExportCutImages(scenes, Path.Combine(dir, "out"), "テスト");
+                Assert.Equal(["テスト_S01_C001.png", "テスト_S01_C002.png"], files.Select(Path.GetFileName));
                 var img = ImageIo.LoadForDisplay(files[0])!;
                 Assert.Equal((1920, 1080), (img.PixelWidth, img.PixelHeight));
                 Assert.Equal(Colors.Red, PixelAt(img, 100, 540));
@@ -92,6 +92,25 @@ public class StoryboardExporterTests
                 var paths = items.Where(i => i!["$type"]!.GetValue<string>().Contains(".ImageItem,")).Select(i => i!["FilePath"]!.GetValue<string>()).ToList();
                 Assert.Equal([Path.Combine(result.ImageFolder, "C001.png"), Path.Combine(result.ImageFolder, "C002.png")], paths);
                 Assert.Equal(120L, doc["Timelines"]![0]!["Length"]!.GetValue<long>()); // 2秒 + 2秒（既定）
+
+                // VoiScripter 用の絵コンテ: 書き出して、別の絵コンテに読み込むと、カットと絵が戻る
+                var package = Path.Combine(dir, "out", "テスト.vsbx");
+                Assert.Equal(2, exporter.ExportPackage(scenes, package, "test"));
+                var other = new VoiScripterBoard.App.ViewModels.MainViewModel(new VoiScripterBoard.App.Services.AppSettings());
+                try
+                {
+                    Assert.Equal(0, other.ImportPackage(package));
+                    var imported = Assert.Single(other.Project.Scenes);
+                    Assert.Equal(2, imported.Cuts.Count);
+                    Assert.False(imported.Cuts[0].Picture.IsEmpty);
+                    Assert.True(imported.Cuts[1].Picture.IsEmpty); // 絵のないカットは絵なしのまま
+                    other.Undo();
+                    Assert.Empty(other.Project.Scenes);
+                }
+                finally
+                {
+                    other.Close();
+                }
 
                 // 絵コンテシート: 2カット → 1ページ
                 Assert.Equal(1, exporter.ExportSheetPdf(scenes, Path.Combine(dir, "out", "sheet.pdf")));

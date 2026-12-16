@@ -73,7 +73,7 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <TextBlock Text="カメラ" FontWeight="Bold" FontSize="15" Margin="0,0,0,8" />
-                        <CheckBox x:Name="MovingCheck" Content="カメラを動かす（開始枠 → 終了枠）" Margin="0,0,0,10" Checked="Moving_Changed" Unchecked="Moving_Changed" />
+                        <CheckBox x:Name="MovingCheck" Content="カメラを動かす" ToolTip="開始枠から終了枠へ動かします" Margin="0,0,0,10" Checked="Moving_Changed" Unchecked="Moving_Changed" />
 
                         <TextBlock Text="よく使う動き" Style="{StaticResource SubText}" Margin="0,0,0,4" />
                         <WrapPanel Margin="0,0,0,12">
@@ -89,9 +89,10 @@
                         <StackPanel x:Name="MotionPanel">
                             <DockPanel Margin="0,0,0,2">
                                 <TextBlock x:Name="MoveEndLabel" DockPanel.Dock="Right" Style="{StaticResource SubText}" />
-                                <TextBlock Text="動きが止まる位置（カットの長さに対して）" />
+                                <TextBlock Text="動きが止まる位置" ToolTip="カットの長さに対して、どこで動きを止めるか" />
                             </DockPanel>
-                            <Slider x:Name="MoveEndSlider" Minimum="10" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,0,0,10" ValueChanged="MoveEnd_Changed" />
+                            <Slider x:Name="MoveEndSlider" Minimum="10" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,0,0,2" ValueChanged="MoveEnd_Changed" />
+                            <TextBlock x:Name="MoveTimeHint" Style="{StaticResource SubText}" FontSize="11.5" Margin="0,0,0,10" />
 
                             <TextBlock Text="動き方" Margin="0,0,0,4" />
                             <ComboBox x:Name="EasingBox" Margin="0,0,0,8" SelectionChanged="Easing_Changed">
@@ -101,17 +102,17 @@
                                 <ComboBoxItem Content="ゆっくり始まりゆっくり止まる" Tag="EaseInOut" />
                             </ComboBox>
                         </StackPanel>
-                        <Button Content="カメラを設定しない（中央に固定）" Style="{StaticResource QuietButton}" HorizontalAlignment="Left" Margin="0,0,0,4" Click="ResetCamera_Click" />
+                        <Button Content="カメラを設定しない" ToolTip="カメラを動かさず、絵の中央を映します" Style="{StaticResource QuietButton}" HorizontalAlignment="Left" Margin="0,0,0,4" Click="ResetCamera_Click" />
                         <TextBlock x:Name="CameraSummary" Style="{StaticResource SubText}" TextWrapping="Wrap" Margin="0,0,0,18" />
 
                         <TextBlock Text="場面転換" FontWeight="Bold" FontSize="15" Margin="0,0,0,8" />
                         <TextBlock Text="カットの入り" Margin="0,0,0,4" />
                         <DockPanel Margin="0,0,0,10">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
-                                <TextBox x:Name="InSeconds" Width="54" TextChanged="Transition_Changed" />
+                                <TextBox x:Name="InSeconds" Width="54" MinHeight="30" VerticalContentAlignment="Center" TextChanged="Transition_Changed" />
                                 <TextBlock Text="秒" VerticalAlignment="Center" Margin="4,0,0,0" />
                             </StackPanel>
-                            <ComboBox x:Name="InBox" SelectionChanged="Transition_Changed">
+                            <ComboBox x:Name="InBox" VerticalAlignment="Center" SelectionChanged="Transition_Changed">
                                 <ComboBoxItem Content="なし（そのまま切り替え）" Tag="None" />
                                 <ComboBoxItem Content="フェードイン（黒から）" Tag="Fade" />
                                 <ComboBoxItem Content="クロスフェード（前のカットから）" Tag="CrossFade" />
@@ -119,10 +120,13 @@
                         </DockPanel>
                         <DockPanel Margin="0,0,0,6">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
-                                <TextBox x:Name="OutSeconds" Width="54" TextChanged="Transition_Changed" />
+                                <TextBox x:Name="OutSeconds" Width="54" MinHeight="30" VerticalContentAlignment="Center" TextChanged="Transition_Changed" />
                                 <TextBlock Text="秒" VerticalAlignment="Center" Margin="4,0,0,0" />
                             </StackPanel>
-                            <CheckBox x:Name="FadeOutCheck" Content="カットの終わりでフェードアウト（黒へ）" VerticalAlignment="Center" Checked="Transition_Changed" Unchecked="Transition_Changed" />
+                            <CheckBox x:Name="FadeOutCheck" VerticalAlignment="Center" Checked="Transition_Changed" Unchecked="Transition_Changed"
+                                      ToolTip="カットの終わりで黒へフェードアウトします">
+                                <TextBlock Text="カットの終わりでフェードアウト" TextWrapping="Wrap" />
+                            </CheckBox>
                         </DockPanel>
                         <TextBlock x:Name="TransitionNote" Style="{StaticResource SubText}" TextWrapping="Wrap" />
                     </StackPanel>

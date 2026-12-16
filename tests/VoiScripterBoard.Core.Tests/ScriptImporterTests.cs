@@ -113,20 +113,58 @@ public class CutBuilderTests
 
 public class CutTimingTests
 {
+    private static readonly TimingDefaults Timing = new(LineWaitMs: 2000, SilenceGapMs: 300);
+
     [Fact]
     public void Total_is_sum_of_clips_plus_gap_per_clip()
     {
-        var time = new CutTime { SilenceGapMs = 300 };
-        time.AddClip(new AudioClip("a.wav", 1200));
-        time.AddClip(new AudioClip("b.wav", 800));
-        Assert.Equal(1200 + 800 + 300 * 2, time.TotalMs);
+        var cut = new Cut { DialogueText = "めたん「やあ」\nずんだもん「おはよう」" };
+        cut.Time.AddClip(new AudioClip("a.wav", 1200));
+        cut.Time.AddClip(new AudioClip("b.wav", 800));
+        Assert.Equal(1200 + 800 + 300 * 2, CutTiming.TotalMs(cut, Timing));
+
+        // このカットだけ余韻を変える
+        cut.Time.SilenceGapMs = 100;
+        Assert.Equal(1200 + 800 + 100 * 2, CutTiming.TotalMs(cut, Timing));
+    }
+
+    [Fact]
+    public void Lines_without_audio_wait_per_line()
+    {
+        var cut = new Cut { DialogueText = "めたん「やあ」\n\nずんだもん「おはよう」\nめたん「元気？」" };
+        Assert.Equal(3 * 2000, CutTiming.TotalMs(cut, Timing));
+        Assert.Equal(3 * 1500, CutTiming.TotalMs(cut, new TimingDefaults(1500, 300)));
+
+        // 音声が台詞より少なければ、残りの台詞は待ち時間
+        cut.Time.AddClip(new AudioClip("a.wav", 1000));
+        Assert.Equal(1000 + 300 + 2 * 2000, CutTiming.TotalMs(cut, Timing));
+
+        // 台詞のないカット（ACTION だけ）は待ち時間 1 つ分
+        Assert.Equal(2000, CutTiming.TotalMs(new Cut { ActionText = "朝の教室" }, Timing));
     }
 
     [Fact]
     public void Manual_duration_when_no_audio()
     {
-        var time = new CutTime { ManualDurationMs = 2500 };
-        Assert.Equal(2500, time.TotalMs);
+        var cut = new Cut { DialogueText = "a\nb" };
+        cut.Time.ManualDurationMs = 2500;
+        Assert.Equal(2500, CutTiming.TotalMs(cut, Timing));
+        Assert.Equal([1250L, 1250L], CutTiming.Slots(cut, Timing).Select(s => s.DurationMs));
+        cut.Time.ManualDurationMs = null;
+        Assert.Equal(4000, CutTiming.TotalMs(cut, Timing));
+    }
+
+    [Fact]
+    public void Total_changes_are_notified()
+    {
+        var cut = new Cut();
+        var changes = 0;
+        cut.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Cut.TotalMs)) changes++; };
+        cut.DialogueText = "a\nb";
+        cut.Time.AddClip(new AudioClip("a.wav", 500));
+        cut.Time.SilenceGapMs = 0;
+        cut.Time = new CutTime();
+        Assert.True(changes >= 4);
     }
 
     [Theory]
@@ -170,5 +208,8 @@ public class VoiScripterDataTests
         Assert.Equal("ずんだもん", scenes[0].Lines[1].Speaker);
         Assert.Equal("めたん", scenes[1].Lines[0].Speaker);
         Assert.Contains(chars, c => c.Name == "ずんだもん" && c.Color == "#00FF00");
+        // ブロックの ID を残す（行の Id は別に作るので、同じ JSON を2回読んでもぶつからない）
+        Assert.Equal(["b1", "b2"], scenes[0].Lines.Select(l => l.BlockId));
+        Assert.NotEqual("b1", scenes[0].Lines[0].Id);
     }
 }

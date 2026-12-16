@@ -16,18 +16,24 @@ public sealed class FrameRenderer
     private readonly PlaybackPlan _plan;
     private readonly ProjectVideoSettings _video;
     private readonly Func<Cut, BitmapSource?> _loadCanvas;
-    private readonly Typeface _typeface;
-    private readonly bool _subtitles;
+    private readonly SubtitleStyle? _style;
+    private readonly IReadOnlyDictionary<string, string>? _speakerColors;
+    private readonly Typeface? _typeface;
     private readonly Dictionary<Cut, BitmapSource?> _images = [];
-    private readonly Dictionary<PlanSubtitle, Geometry> _subtitleGeometry = [];
+    private readonly Dictionary<PlanSubtitle, (Geometry Geometry, Brush Fill, Pen? Stroke)> _subtitleCache = [];
 
-    public FrameRenderer(PlaybackPlan plan, ProjectVideoSettings video, Func<Cut, BitmapSource?> loadCanvas, FontFamily font, bool subtitles)
+    /// <param name="subtitles">字幕の見た目。null なら字幕を描かない。</param>
+    /// <param name="speakerColors">話者名 → 色（縁取りを話者の色にするとき）。</param>
+    public FrameRenderer(PlaybackPlan plan, ProjectVideoSettings video, Func<Cut, BitmapSource?> loadCanvas,
+        SubtitleStyle? subtitles, IReadOnlyDictionary<string, string>? speakerColors = null)
     {
         _plan = plan;
         _video = video;
         _loadCanvas = loadCanvas;
-        _typeface = new Typeface(font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-        _subtitles = subtitles;
+        _style = subtitles?.Clone();
+        _speakerColors = speakerColors;
+        if (_style is not null)
+            _typeface = new Typeface(new FontFamily(_style.FontFamily), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
     }
 
     public PlaybackPlan Plan => _plan;
@@ -69,7 +75,7 @@ public sealed class FrameRenderer
         }
         DrawCut(dc, pc.Cut, Image(pc.Cut), _video, pc.Progress(ms), alpha);
 
-        if (_subtitles)
+        if (_style is not null)
         {
             foreach (var sub in _plan.Subtitles)
             {
@@ -96,24 +102,46 @@ public sealed class FrameRenderer
 
     private void DrawSubtitle(DrawingContext dc, PlanSubtitle sub)
     {
-        if (!_subtitleGeometry.TryGetValue(sub, out var geometry))
+        if (!_subtitleCache.TryGetValue(sub, out var cached))
         {
-            // YMM4 の字幕（サンプル）と同じく、黒い文字に白い縁取りで画面下寄り
-            var scale = _video.Height / 1080.0;
-            var ft = new FormattedText(sub.Text, CultureInfo.GetCultureInfo("ja-JP"), FlowDirection.LeftToRight, _typeface, 60 * scale, Brushes.Black, 1.0)
-            {
-                TextAlignment = TextAlignment.Center,
-                MaxTextWidth = _video.Width * 0.95,
-            };
-            var centerY = _video.Height / 2.0 + 480.4 * scale;
-            var origin = new Point(_video.Width / 2.0 - ft.MaxTextWidth / 2, centerY - ft.Height / 2);
-            geometry = ft.BuildGeometry(origin);
-            geometry.Freeze();
-            _subtitleGeometry[sub] = geometry;
+            cached = BuildSubtitle(sub.Text, _style!, _typeface!, _video, _style!.OutlineFor(sub.Speaker, _speakerColors));
+            _subtitleCache[sub] = cached;
         }
-        var stroke = new Pen(Brushes.White, 10 * _video.Height / 1080.0) { LineJoin = PenLineJoin.Round };
-        stroke.Freeze();
-        dc.DrawGeometry(null, stroke, geometry);
-        dc.DrawGeometry(Brushes.Black, null, geometry);
+        if (cached.Stroke is not null) dc.DrawGeometry(null, cached.Stroke, cached.Geometry);
+        dc.DrawGeometry(cached.Fill, null, cached.Geometry);
+    }
+
+    /// <summary>字幕1つの形と色。設定画面の見本でも使う。</summary>
+    public static (Geometry Geometry, Brush Fill, Pen? Stroke) BuildSubtitle(string text, SubtitleStyle style, Typeface typeface,
+        ProjectVideoSettings video, string outlineColor)
+    {
+        var scale = video.Height / 1080.0;
+        var fill = Brush(style.TextColor, Colors.Black);
+        var ft = new FormattedText(text, CultureInfo.GetCultureInfo("ja-JP"), FlowDirection.LeftToRight, typeface,
+            Math.Max(1, style.FontSize) * scale, fill, 1.0)
+        {
+            TextAlignment = TextAlignment.Center,
+            MaxTextWidth = video.Width * 0.95,
+        };
+        // 既定は YMM4 の字幕（サンプル）と同じく画面下寄り。複数行はまとめて中心をそろえる
+        var centerY = video.Height - style.BottomOffset * scale;
+        var origin = new Point(video.Width / 2.0 - ft.MaxTextWidth / 2, centerY - ft.Height / 2);
+        var geometry = ft.BuildGeometry(origin);
+        geometry.Freeze();
+        Pen? stroke = null;
+        if (style.OutlineWidth > 0)
+        {
+            stroke = new Pen(Brush(outlineColor, Colors.White), style.OutlineWidth * scale) { LineJoin = PenLineJoin.Round };
+            stroke.Freeze();
+        }
+        return (geometry, fill, stroke);
+    }
+
+    private static SolidColorBrush Brush(string color, Color fallback)
+    {
+        var c = SubtitleStyle.TryParseColor(color, out var a, out var r, out var g, out var b) ? Color.FromArgb(a, r, g, b) : fallback;
+        var brush = new SolidColorBrush(c);
+        brush.Freeze();
+        return brush;
     }
 }

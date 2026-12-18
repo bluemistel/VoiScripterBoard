@@ -215,12 +215,37 @@ public partial class CutDirectionWindow : Window
         shade.Children.Add(new RectangleGeometry(active));
         Shade.Data = shade;
 
+        LayoutThirds(active, EditingEnd ? EndRect.Stroke : StartRect.Stroke);
+
         var corners = new[] { active.TopLeft, active.TopRight, active.BottomLeft, active.BottomRight };
         for (var i = 0; i < 4; i++)
         {
             Canvas.SetLeft(_handles[i], corners[i].X - 6);
             Canvas.SetTop(_handles[i], corners[i].Y - 6);
         }
+    }
+
+    /// <summary>編集中の枠を縦横3つずつに分ける線と、線の交点を描く（3分割構図の目安）。</summary>
+    private void LayoutThirds(Rect frame, Brush color)
+    {
+        var lines = new GeometryGroup();
+        var points = new GeometryGroup();
+        var radius = Math.Clamp(Math.Min(frame.Width, frame.Height) / 60, 2.5, 4.5);
+        for (var i = 1; i <= 2; i++)
+        {
+            var x = frame.X + frame.Width * i / 3;
+            var y = frame.Y + frame.Height * i / 3;
+            lines.Children.Add(new LineGeometry(new Point(x, frame.Top), new Point(x, frame.Bottom)));
+            lines.Children.Add(new LineGeometry(new Point(frame.Left, y), new Point(frame.Right, y)));
+        }
+        for (var i = 1; i <= 2; i++)
+            for (var j = 1; j <= 2; j++)
+                points.Children.Add(new EllipseGeometry(
+                    new Point(frame.X + frame.Width * i / 3, frame.Y + frame.Height * j / 3), radius, radius));
+        ThirdsLines.Data = lines;
+        ThirdsLines.Stroke = color;
+        ThirdsPoints.Data = points;
+        ThirdsPoints.Fill = color;
     }
 
     private static void Place(FrameworkElement e, Rect r)

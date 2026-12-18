@@ -164,8 +164,8 @@
                                           ToolTip="「話者,セリフ」形式の CSV / TXT（VoiScripter の出力）。複数選べます" />
                                 <MenuItem Header="VoiScripter のプロジェクトを読み込む…" Click="ImportVoiScripterJson_Click"
                                           ToolTip="VoiScripter のプロジェクト JSON から台本と話者の色を読み込みます" />
-                                <MenuItem Header="話者の色を読み込む…" Click="ImportCharacters_Click"
-                                          ToolTip="VoiScripter のキャラクター設定 CSV" />
+                                <MenuItem Header="キャラクター設定を読み込む…" Click="ImportCharacters_Click"
+                                          ToolTip="VoiScripter のキャラクター設定 CSV から話者名と色を読み込みます" />
                                 <MenuItem Header="絵コンテのパッケージを読み込む…" Click="ImportPackage_Click"
                                           ToolTip="VoiScripter との交換用（.vsbx）。台本・シーン・カットの絵を足します" />
                                 <Separator />
@@ -580,5 +580,54 @@
                 <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource SubText}" TextTrimming="CharacterEllipsis" />
             </DockPanel>
         </Border>
+
+        <!-- ===== スタート画面（起動したときだけ。台本・パッケージの読み込みか新規作成で閉じる） ===== -->
+        <Grid x:Name="StartScreen" Grid.RowSpan="4" Visibility="Collapsed" Background="{DynamicResource StartBackdropBrush}"
+              AllowDrop="True" DragEnter="StartScreen_DragOver" DragOver="StartScreen_DragOver" Drop="StartScreen_Drop">
+            <StackPanel Width="620" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,36">
+                    <Image Source="pack://application:,,,/VoiScripterBoard;component/Themes/logo.png" Width="40" Height="40" Margin="0,0,12,0"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+                    <TextBlock Text="VoiScripterBoard" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <DockPanel Margin="0,0,0,12">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Foreground="{DynamicResource PrimaryTextBrush}"
+                            Click="StartDownload_Click" VerticalAlignment="Center" ToolTip="VoiScripter の配布ページ（BOOTH）を開く">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock Text="ダウンロード" FontWeight="Bold" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock Text="VoiScripter を持っている場合" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" />
+                </DockPanel>
+                <UniformGrid Columns="2">
+                    <Button Style="{StaticResource PrimaryButton}" Click="StartScript_Click" Margin="0,0,8,0" Padding="16,22"
+                            ToolTip="VoiScripter で書き出した台本（CSV）を読み込む">
+                        <StackPanel>
+                            <TextBlock Text=".csv" FontSize="24" HorizontalAlignment="Center" />
+                            <TextBlock Text="話者,セリフのカンマ区切り" FontSize="13" FontWeight="Normal" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource SecondaryColorButton}" Click="StartPackage_Click" Margin="8,0,0,0" Padding="16,22"
+                            ToolTip="VoiScripter で書き出した絵コンテのパッケージ（.vsbx）を読み込む">
+                        <StackPanel>
+                            <TextBlock Text=".vsbx" FontSize="24" HorizontalAlignment="Center" />
+                            <TextBlock Text="絵コンテ共有形式" FontSize="13" FontWeight="Normal" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Button>
+                </UniformGrid>
+
+                <TextBlock Text="このアプリから絵コンテを作る" FontSize="16" FontWeight="Bold" Margin="0,40,0,12" />
+                <Button Style="{StaticResource SecondaryColorButton}" Click="StartNew_Click" Width="306" Padding="16,18" HorizontalAlignment="Center">
+                    <TextBlock Text="新規作成" FontSize="18" />
+                </Button>
+                <Button Style="{StaticResource QuietButton}" Click="StartOpen_Click" HorizontalAlignment="Center" Margin="0,14,0,0"
+                        Content="保存した絵コンテを開く…" />
+                <CheckBox x:Name="SkipStartCheck" HorizontalAlignment="Center" Margin="0,36,0,0" FontSize="11.5"
+                          Content="次回からこの画面を省略する" Checked="SkipStart_Changed" Unchecked="SkipStart_Changed"
+                          ToolTip="「設定」でまた表示するようにできます" />
+            </StackPanel>
+        </Grid>
     </Grid>
 </Window>

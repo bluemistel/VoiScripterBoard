@@ -136,7 +136,8 @@ public partial class PaintWindow
     /// <summary>P / B キー: その区分で最後に使ったブラシにする。</summary>
     private void SelectBrushKind(BrushKind kind)
     {
-        SetTool(PaintTool.Brush);
+        // 図形ツールのときは、図形のままブラシだけを切り替える
+        if (_tool != PaintTool.Shape) SetTool(PaintTool.Brush);
         var last = kind == BrushKind.Pen ? App.Settings.PaintLastPen : App.Settings.PaintLastBrush;
         var item = VisibleBrushes.FirstOrDefault(b => b.Kind == kind && b.Name == last)
             ?? VisibleBrushes.FirstOrDefault(b => b.Kind == kind);

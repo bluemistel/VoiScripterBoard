@@ -115,6 +115,34 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>
+    /// スタート画面の「新規作成」: 空のト書き1行の台本と、その行から作った空のカット1つを用意して、すぐ絵を描けるようにする。
+    /// 空の絵コンテのときだけ。用意した状態を最初の状態にする（元に戻すで消えず、何もしなければ保存を聞かない）。
+    /// </summary>
+    public void StartBlankStoryboard()
+    {
+        if (Project.Scripts.Count > 0 || Project.Scenes.Count > 0) return;
+        FlushCheckpoint();
+        var line = new ScriptLine();
+        line.SetSpeaker(null);
+        var script = new ScriptBook { Name = NextScriptName() };
+        script.Lines.Add(line);
+        var scene = new Scene { Name = NextSceneName() };
+        var cut = CutBuilder.Create([line]);
+        scene.Cuts.Add(cut);
+        Project.Scripts.Add(script);
+        Project.Scenes.Add(scene);
+        SelectedScript = script;
+        SelectedScene = scene;
+        SelectedCut = cut;
+
+        _checkpoint.Stop();
+        IsDirty = false;
+        _history.Reset(ProjectStore.ToJson(Project));
+        NotifyHistory();
+        StatusMessage = "カット 1 を作りました。PICTURE 列のセルをクリックすると絵を描けます";
+    }
+
+    /// <summary>
     /// 絵コンテを開く。.vsboard ファイルのほか、以前のフォルダ形式（フォルダ、またはその中の project.vsb.json）も開ける。
     /// フォルダ形式は作業フォルダに取り込み、次に保存するときに .vsboard にする（元のフォルダは変えない）。
     /// </summary>
@@ -366,9 +394,10 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>VoiScripter のプロジェクト JSON を読み込む（VoiScripter のシーンごとの台本と話者の色を取り込む）。</summary>
     public void ImportVoiScripterProject(string path) => Step(() =>
     {
-        var known = Project.SpeakerColors.Select(kv => new CharacterInfo(kv.Key, kv.Key, kv.Value)).ToList();
+        // ブロックはキャラクター ID しか持たないので、取り込んであるキャラクター設定から話者名を引く
+        var known = VoiScripterData.KnownCharacters(Project);
         var (name, scripts, characters) = VoiScripterData.ParseProjectJson(ScriptImporter.ReadText(File.ReadAllBytes(path)), known);
-        foreach (var c in characters.Where(c => c.Color is not null)) Project.SpeakerColors[c.Name] = c.Color!;
+        VoiScripterData.ApplyCharacters(Project, characters);
         var firstImport = Project.Scripts.Count == 0 && Project.Scenes.Count == 0;
         AddScripts(scripts);
         if (firstImport && name.Length > 0) Project.Name = name;
@@ -376,19 +405,19 @@ public sealed partial class MainViewModel : ObservableObject
         StatusMessage = $"VoiScripter のプロジェクトを読み込みました（台本 {scripts.Count} 本）";
     });
 
-    /// <summary>VoiScripter のキャラクター設定 CSV から話者の色を取り込む。</summary>
-    public void ImportCharacterColors(string path) => Step(() =>
+    /// <summary>
+    /// VoiScripter のキャラクター設定 CSV から、キャラクター ID と話者名の対応と、話者の色を取り込む。
+    /// 話者がキャラクター ID のままの行（先にプロジェクト JSON を読んだとき）は話者名に直す。
+    /// </summary>
+    public void ImportCharacters(string path) => Step(() =>
     {
         var chars = VoiScripterData.ParseCharactersCsv(ScriptImporter.ReadText(File.ReadAllBytes(path)));
-        var n = 0;
-        foreach (var c in chars.Where(c => c.Color is not null))
-        {
-            Project.SpeakerColors[c.Name] = c.Color!;
-            n++;
-        }
+        var result = VoiScripterData.ApplyCharacters(Project, chars);
         RebuildScriptItems();
         MarkChanged();
-        StatusMessage = $"話者の色を {n} 人分取り込みました";
+        StatusMessage = result.RenamedLines > 0
+            ? $"キャラクターを {chars.Count} 人分取り込み、{result.RenamedLines} 行の話者を名前に直しました"
+            : $"キャラクターを {chars.Count} 人分取り込みました";
     });
 
     private void AddScripts(IReadOnlyList<ScriptBook> scripts)

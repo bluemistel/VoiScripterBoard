@@ -34,6 +34,13 @@ public sealed partial class Scene : ObservableObject
     public ObservableCollection<Cut> Cuts { get; set; } = [];
 }
 
+/// <summary>VoiScripter のキャラクター。色は StoryboardProject.SpeakerColors（話者名がキー）に持つ。</summary>
+public sealed class SpeakerCharacter
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+}
+
 public sealed class ProjectVideoSettings
 {
     public int Fps { get; set; } = 30;
@@ -76,6 +83,12 @@ public sealed partial class StoryboardProject : ObservableObject
 
     /// <summary>話者名 → 色（#RRGGBB）。VoiScripter の characters.csv から取り込める。</summary>
     public Dictionary<string, string> SpeakerColors { get; set; } = [];
+
+    /// <summary>
+    /// VoiScripter のキャラクター（ID と話者名）。キャラクター設定 CSV から取り込む。
+    /// VoiScripter のプロジェクト JSON はブロックにキャラクター ID しか持たないので、話者名を引くのに使う。
+    /// </summary>
+    public List<SpeakerCharacter> Characters { get; set; } = [];
 
     public ProjectVideoSettings Video { get; set; } = new();
 

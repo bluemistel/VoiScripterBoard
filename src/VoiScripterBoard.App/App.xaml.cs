@@ -24,6 +24,8 @@ public partial class App : Application
 
         var window = new MainWindow();
         MainWindow = window;
+        // ファイルを指定せずに起動したときはスタート画面から始める
+        if (e.Args.Length == 0 && Settings.ShowStartScreen) window.ShowStartScreen();
         window.Show();
         // .vsboard をアプリにドロップして起動したとき・「プログラムから開く」で開いたとき
         if (e.Args.Length > 0) window.OpenProject(e.Args[0]);

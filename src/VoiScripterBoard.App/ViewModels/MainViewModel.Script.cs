@@ -21,6 +21,15 @@ public sealed partial class MainViewModel
         return names;
     }
 
+    /// <summary>話者の色を変える（#RRGGBB）。台本の表示も塗り直す。</summary>
+    public void SetSpeakerColor(string speaker, string hex) => Step(() =>
+    {
+        Project.SpeakerColors[speaker] = hex;
+        RebuildScriptItems();
+        MarkChanged();
+        StatusMessage = $"「{speaker}」の色を変えました";
+    });
+
     /// <summary>最後に選んだ話者（メニューや話者のバッジで選んだもの）。ト書きは「ト書き」。</summary>
     public string? LastSpeaker { get; set; }
 

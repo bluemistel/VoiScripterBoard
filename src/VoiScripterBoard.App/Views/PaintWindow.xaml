@@ -12,6 +12,23 @@
         Stylus.IsFlicksEnabled="False" Stylus.IsPressAndHoldEnabled="False">
     <Window.Resources>
         <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+        <!-- ツールのアイコン（24 単位の線画。色はボタンの文字色に合わせる） -->
+        <Style x:Key="ToolIcon" TargetType="Path">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="StrokeThickness" Value="1.7" />
+            <Setter Property="StrokeLineJoin" Value="Round" />
+            <Setter Property="StrokeStartLineCap" Value="Round" />
+            <Setter Property="StrokeEndLineCap" Value="Round" />
+            <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+        </Style>
+        <Style x:Key="ToolButton" TargetType="RadioButton" BasedOn="{StaticResource ToggleChip}">
+            <Setter Property="GroupName" Value="Tool" />
+            <Setter Property="Padding" Value="0,6" />
+            <Setter Property="Margin" Value="0,0,3,0" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="300" />
+        </Style>
     </Window.Resources>
     <Grid>
         <Grid.RowDefinitions>
@@ -47,16 +64,16 @@
                             Click="Zoom100_Click" ToolTip="クリックで 100%（Ctrl+1）" />
                     <Button Style="{StaticResource IconButton}" Content="&#xE8A3;" Click="ZoomIn_Click" ToolTip="拡大（Ctrl+＋ / Ctrl+ホイール）" />
                     <Button Style="{StaticResource IconButton}" Content="&#xE9A6;" Click="ZoomFit_Click" Margin="0,0,10,0" ToolTip="ウィンドウに合わせる（Ctrl+0）" />
-                    <Button Style="{StaticResource IconButton}" Content="&#xE7AD;" Click="RotateViewLeft_Click" MouseDoubleClick="ResetViewRotation_Click"
-                            ToolTip="表示を左に 5° 回す（-）&#x0a;ダブルクリックで 0° に戻す">
+                    <Button Style="{StaticResource IconButton}" Content="&#xE7AD;" Click="RotateViewLeft_Click"
+                            ToolTip="表示を左に 5° 回す（-）">
                         <Button.LayoutTransform>
                             <ScaleTransform ScaleX="-1" />
                         </Button.LayoutTransform>
                     </Button>
                     <Button x:Name="ViewAngleText" Style="{StaticResource QuietButton}" Foreground="{DynamicResource FgSubBrush}" MinWidth="40" Padding="2,6"
                             Click="ResetViewRotation_Click" ToolTip="クリックで 0° に戻す" />
-                    <Button Style="{StaticResource IconButton}" Content="&#xE7AD;" Click="RotateViewRight_Click" MouseDoubleClick="ResetViewRotation_Click"
-                            ToolTip="表示を右に 5° 回す（^）&#x0a;ダブルクリックで 0° に戻す" />
+                    <Button Style="{StaticResource IconButton}" Content="&#xE7AD;" Click="RotateViewRight_Click"
+                            ToolTip="表示を右に 5° 回す（^）" />
                     <ToggleButton x:Name="ViewFlipButton" Style="{StaticResource ToggleChip}" Content="&#xE8AB;" FontFamily="{StaticResource IconFont}"
                                   FontSize="14" Padding="8,6" Margin="2,0,12,0" Click="ViewFlip_Click"
                                   ToolTip="表示を左右反転（Ctrl+R）&#x0a;見た目だけで、絵そのものは変わりません" />
@@ -66,20 +83,52 @@
             </DockPanel>
         </Border>
 
-        <!-- ===== 左: 道具ごとの設定 ===== -->
+        <!-- ===== 左: ツールごとの設定 ===== -->
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Background="{DynamicResource PanelBrush}">
             <StackPanel Margin="12">
-                <TextBlock Text="道具" Style="{StaticResource SectionLabel}" Margin="0,0,0,6" />
-                <UniformGrid Columns="2">
-                    <RadioButton x:Name="BrushTool" GroupName="Tool" Style="{StaticResource ToggleChip}" Content="ブラシ" Padding="2,6"
-                                 Margin="0,0,3,3" IsChecked="True" Checked="Tool_Checked" ToolTip="描く（P: ペン系 / B: ブラシ系）" />
-                    <RadioButton x:Name="EraserTool" GroupName="Tool" Style="{StaticResource ToggleChip}" Content="消しゴム" Padding="2,6"
-                                 Margin="0,0,0,3" Checked="Tool_Checked" ToolTip="消す（E）" />
-                    <RadioButton x:Name="SelectTool" GroupName="Tool" Style="{StaticResource ToggleChip}" Content="範囲" Padding="2,6"
-                                 Margin="0,0,3,0" Checked="Tool_Checked" ToolTip="範囲を選んで、切り取り・コピー・移動・変形、塗りつぶし&#x0a;M: 四角 / L: なげなわ / G: 塗りつぶし" />
-                    <RadioButton x:Name="HandTool" GroupName="Tool" Style="{StaticResource ToggleChip}" Content="手のひら" Padding="2,6"
-                                 Checked="Tool_Checked" ToolTip="ドラッグで表示を動かす（H）&#x0a;ほかの道具でも Space を押している間は手のひらになります" />
+                <TextBlock Text="ツール" Style="{StaticResource SectionLabel}" Margin="0,0,0,6" />
+                <UniformGrid Columns="5">
+                    <RadioButton x:Name="BrushTool" Style="{StaticResource ToolButton}" IsChecked="True" Checked="Tool_Checked"
+                                 ToolTip="ブラシ（P: ペン系 / B: ブラシ系）">
+                        <Path Style="{StaticResource ToolIcon}" Data="M4,20 L5.2,15.2 L15.5,4.9 L19.1,8.5 L8.8,18.8 Z M13.4,7 L17,10.6 M4,20 L8.8,18.8" />
+                    </RadioButton>
+                    <RadioButton x:Name="EraserTool" Style="{StaticResource ToolButton}" Checked="Tool_Checked" ToolTip="消しゴム（E）">
+                        <Path Style="{StaticResource ToolIcon}" Data="M9,19 L4.5,14.5 L14,5 L19.5,10.5 L11,19 Z M8.2,10.8 L13.7,16.3 M9,19 L20,19" />
+                    </RadioButton>
+                    <RadioButton x:Name="SelectTool" Style="{StaticResource ToolButton}" Checked="Tool_Checked"
+                                 ToolTip="範囲（M: 四角 / L: なげなわ / G: 塗る）&#x0a;切り取り・コピー・移動・変形・塗りつぶし">
+                        <Path Style="{StaticResource ToolIcon}" StrokeDashArray="1.6 1.4" Data="M4,4 L20,4 L20,20 L4,20 Z" />
+                    </RadioButton>
+                    <RadioButton x:Name="ShapeTool" Style="{StaticResource ToolButton}" Checked="Tool_Checked"
+                                 ToolTip="図形（U）&#x0a;直線・折れ線・ベジェ曲線・四角形・楕円">
+                        <Path Style="{StaticResource ToolIcon}" Data="M3.5,10.5 L12.5,10.5 L12.5,19.5 L3.5,19.5 Z M10,6.5 A5.5,5.5 0 1 1 15.5,15.4" />
+                    </RadioButton>
+                    <RadioButton x:Name="HandTool" Style="{StaticResource ToolButton}" Margin="0" Checked="Tool_Checked"
+                                 ToolTip="手のひら（H）&#x0a;ドラッグで表示を動かす。ほかのツールでも Space を押している間は手のひらになります">
+                        <Path Style="{StaticResource ToolIcon}"
+                              Data="M8,13 L8,6.5 A1.5,1.5 0 0 1 11,6.5 L11,11 M11,11 L11,4.5 A1.5,1.5 0 0 1 14,4.5 L14,11 M14,11 L14,5.5 A1.5,1.5 0 0 1 17,5.5 L17,12 M17,12 L17,8.5 A1.5,1.5 0 0 1 20,8.5 L20,14 C20,18 17,21 13,21 C10,21 8.5,19.5 7,17 L4.6,13.4 A1.5,1.5 0 0 1 7.1,11.8 L8,13" />
+                    </RadioButton>
                 </UniformGrid>
+
+                <!-- 図形のとき（描く線はブラシの一覧・太さ・色で決まる） -->
+                <StackPanel x:Name="ShapePanel" Visibility="Collapsed">
+                    <TextBlock Text="図形" Style="{StaticResource SectionLabel}" Margin="0,16,0,6" />
+                    <WrapPanel>
+                        <RadioButton x:Name="LineShape" GroupName="DrawShape" Style="{StaticResource ToggleChip}" Content="直線" Padding="10,6"
+                                     Margin="0,0,3,3" IsChecked="True" Checked="ShapeKind_Checked"
+                                     ToolTip="ドラッグで直線を引く&#x0a;Shift で 15° ごとの向きにそろえる" />
+                        <RadioButton x:Name="PolylineShape" GroupName="DrawShape" Style="{StaticResource ToggleChip}" Content="折れ線" Padding="10,6"
+                                     Margin="0,0,3,3" Checked="ShapeKind_Checked"
+                                     ToolTip="クリックした点を直線でつなぐ&#x0a;ダブルクリックか Enter で確定、Esc で取り消し" />
+                        <RadioButton x:Name="BezierShape" GroupName="DrawShape" Style="{StaticResource ToggleChip}" Content="ベジェ曲線" Padding="10,6"
+                                     Margin="0,0,3,3" Checked="ShapeKind_Checked"
+                                     ToolTip="ドラッグで両端を決め、続けて2回ドラッグして曲げる&#x0a;Enter で途中でも確定、Esc で取り消し" />
+                        <RadioButton x:Name="RectangleShape" GroupName="DrawShape" Style="{StaticResource ToggleChip}" Content="四角形" Padding="10,6"
+                                     Margin="0,0,3,3" Checked="ShapeKind_Checked" ToolTip="ドラッグで四角形を描く&#x0a;Shift で正方形" />
+                        <RadioButton x:Name="EllipseShape" GroupName="DrawShape" Style="{StaticResource ToggleChip}" Content="楕円" Padding="10,6"
+                                     Margin="0,0,3,3" Checked="ShapeKind_Checked" ToolTip="ドラッグで楕円を描く&#x0a;Shift で正円" />
+                    </WrapPanel>
+                </StackPanel>
 
                 <!-- ブラシ・消しゴムのとき -->
                 <StackPanel x:Name="DrawPanel">
@@ -131,7 +180,7 @@
                                  KeyDown="SizeText_KeyDown" LostFocus="SizeText_Commit" ToolTip="半径（0.5〜200）を数値で入力して Enter" />
                         <Slider x:Name="SizeSlider" Minimum="0" Maximum="1" SmallChange="0.01" LargeChange="0.1"
                                 ValueChanged="SizeSlider_ValueChanged" VerticalAlignment="Center" Margin="0,0,6,0"
-                                ToolTip="[ と ] でも変えられます。太さはブラシ・消しゴムごとに覚えます" />
+                                ToolTip="[ と ] で 1px ずつ変えられます。太さはブラシ・消しゴムごとに覚えます" />
                     </DockPanel>
 
                     <TextBlock Text="筆圧で太さを変える" Style="{StaticResource SubText}" FontSize="11" Margin="0,10,0,2" />
@@ -202,7 +251,9 @@
                 <!-- 色はブラシと塗りつぶしのとき -->
                 <StackPanel x:Name="ColorPanel">
                     <TextBlock Text="色" Style="{StaticResource SectionLabel}" Margin="0,16,0,6" />
-                    <WrapPanel x:Name="Swatches" />
+                    <UniformGrid x:Name="Swatches" Columns="6" />
+                    <TextBlock Text="カスタム" Style="{StaticResource SubText}" FontSize="11" Margin="0,6,0,4" />
+                    <UniformGrid x:Name="CustomSwatches" Columns="6" />
                     <DockPanel Margin="0,8,0,0">
                         <Border x:Name="CurrentColor" DockPanel.Dock="Left" Width="28" Height="28" CornerRadius="6" Margin="0,0,8,0"
                                 BorderBrush="{DynamicResource ButtonBorderBrush}" BorderThickness="1" />
@@ -214,8 +265,6 @@
                 <TextBlock x:Name="HandPanel" Visibility="Collapsed" Text="ドラッグで表示を動かします。" Style="{StaticResource SubText}"
                            FontSize="12" Margin="0,16,0,0" TextWrapping="Wrap" />
 
-                <TextBlock Text="中ボタンまたは Space＋ドラッグで移動。&#x0a;Ctrl＋ホイールで拡大縮小。&#x0a;[ と ] で太さ。&#x0a;P / B / E / M / L / G / H で道具。&#x0a;- と ^ で表示を回す、Ctrl+R で左右反転。&#x0a;画像ファイルをドロップすると新しいレイヤーに置きます。"
-                           Style="{StaticResource SubText}" FontSize="11" Margin="0,18,0,0" TextWrapping="Wrap" LineHeight="18" />
             </StackPanel>
         </ScrollViewer>
 
@@ -270,6 +319,10 @@
                         <Rectangle x:Name="Handle3" Fill="White" Stroke="#222222" Visibility="Collapsed" />
                         <Line x:Name="RotateStem" Stroke="#222222" Visibility="Collapsed" />
                         <Ellipse x:Name="RotateHandle" Fill="White" Stroke="#222222" Visibility="Collapsed" />
+                        <!-- 図形の下書き（確定するとブラシでなぞる） -->
+                        <Path x:Name="ShapeGuide" Stroke="#888888" StrokeDashArray="3 3" Visibility="Collapsed" />
+                        <Path x:Name="ShapePreview" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Opacity="0.75" Visibility="Collapsed" />
                     </Canvas>
                     <!-- 入力を受ける面 -->
                     <Border x:Name="InputLayer" Background="Transparent" Cursor="Pen"

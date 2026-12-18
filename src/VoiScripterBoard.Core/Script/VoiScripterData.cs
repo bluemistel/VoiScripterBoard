@@ -5,9 +5,12 @@ namespace VoiScripterBoard.Core.Script;
 
 public sealed record CharacterInfo(string Id, string Name, string? Color);
 
+/// <summary>キャラクターを取り込んだ結果。Added は新しく増えたキャラクター、RenamedLines は話者を ID から話者名に直した台本の行の数。</summary>
+public sealed record CharacterImportResult(int Added, int Colors, int RenamedLines);
+
 /// <summary>
 /// VoiScripter が出力するキャラクター設定 CSV と、プロジェクト JSON を読む。
-/// どちらも任意。話者の色とシーン構成を取り込むために使う。
+/// どちらも任意。話者名（キャラクター ID との対応）・話者の色・シーン構成を取り込むために使う。
 /// </summary>
 public static class VoiScripterData
 {
@@ -93,6 +96,75 @@ public static class VoiScripterData
         }
 
         return (projectName, scenes, byId.Values.ToList());
+    }
+
+    /// <summary>絵コンテに取り込んだキャラクター（ID・話者名・色）。ParseProjectJson の knownCharacters に渡す。</summary>
+    public static List<CharacterInfo> KnownCharacters(StoryboardProject project) =>
+        project.Characters
+            .Where(c => c.Id.Length > 0 && c.Name.Length > 0)
+            .Select(c => new CharacterInfo(c.Id, c.Name, project.SpeakerColors.GetValueOrDefault(c.Name)))
+            .ToList();
+
+    /// <summary>
+    /// キャラクター（ID・話者名・色）を絵コンテに取り込む。ID と話者名の対応は Characters に、色は SpeakerColors に入れる。
+    /// 台本の話者がキャラクター ID のままの行（キャラクター設定より先にプロジェクト JSON を読んだとき）は話者名に直し、
+    /// その行から作ったカットの DIALOGUE の「ID「…」」も「話者名「…」」に直す。
+    /// </summary>
+    public static CharacterImportResult ApplyCharacters(StoryboardProject project, IEnumerable<CharacterInfo> characters)
+    {
+        var added = 0;
+        var colors = 0;
+        var idToName = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var c in characters)
+        {
+            var id = c.Id.Trim();
+            var name = c.Name.Trim();
+            if (id.Length == 0 || name.Length == 0) continue;
+            var existing = project.Characters.FirstOrDefault(x => x.Id == id);
+            if (existing is null)
+            {
+                project.Characters.Add(new SpeakerCharacter { Id = id, Name = name });
+                added++;
+            }
+            else
+            {
+                existing.Name = name;
+            }
+            if (c.Color is not null)
+            {
+                project.SpeakerColors[name] = c.Color;
+                colors++;
+            }
+            if (id != name) idToName[id] = name;
+        }
+
+        // ID がほかのキャラクターの話者名と同じときは、その話者の行かもしれないので直さない
+        foreach (var name in project.Characters.Select(c => c.Name)) idToName.Remove(name);
+
+        var renamed = new Dictionary<string, (string From, string To)>();
+        foreach (var line in project.Scripts.SelectMany(s => s.Lines))
+        {
+            if (line.IsDirection || !idToName.TryGetValue(line.Speaker, out var name)) continue;
+            renamed[line.Id] = (line.Speaker, name);
+            line.Speaker = name;
+        }
+        foreach (var cut in project.AllCuts())
+        {
+            var pairs = cut.SourceLineIds.Where(renamed.ContainsKey).Select(id => renamed[id]).Distinct().ToList();
+            if (pairs.Count == 0) continue;
+            var rows = cut.DialogueText.Split('\n');
+            for (var i = 0; i < rows.Length; i++)
+            {
+                foreach (var (from, to) in pairs)
+                {
+                    if (!rows[i].StartsWith(from + "「", StringComparison.Ordinal)) continue;
+                    rows[i] = to + rows[i][from.Length..];
+                    break;
+                }
+            }
+            cut.DialogueText = string.Join('\n', rows);
+        }
+        return new CharacterImportResult(added, colors, renamed.Count);
     }
 
     /// <summary>#RRGGBB / #RGB を #RRGGBB にそろえる。それ以外は null。</summary>

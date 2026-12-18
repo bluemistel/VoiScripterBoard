@@ -185,6 +185,38 @@ public class WindowSmokeTests
             ((RadioButton)paint.FindName("RectTool")).IsChecked = true;
             Assert.Equal("Rect", Field<object>(paint, "_tool").ToString());
 
+            // 図形ツール: 図形の種類を選び、確定すると今のブラシで線を描く（元に戻すと1回で消える）
+            ((RadioButton)paint.FindName("ShapeTool")).IsChecked = true;
+            Assert.Equal("Shape", Field<object>(paint, "_tool").ToString());
+            Assert.Equal(Visibility.Visible, ((FrameworkElement)paint.FindName("ShapePanel")).Visibility);
+            Assert.Equal(Visibility.Visible, drawPanel.Visibility);
+            Assert.Equal(Visibility.Visible, colorPanel.Visibility);
+            Assert.Equal(Visibility.Collapsed, selectPanel.Visibility);
+            Assert.False(((BrushItem)brushes.SelectedItem).Preset.IsEraser);
+            ((RadioButton)paint.FindName("RectangleShape")).IsChecked = true;
+            Assert.Equal(ShapeKind.Rectangle, paint.CurrentShapeKind);
+            var shapePoints = Field<List<Point>>(paint, "_shapePoints");
+            shapePoints.AddRange([new Point(100, 100), new Point(300, 200)]);
+            Invoke(paint, "UpdateShapePreview");
+            Assert.Equal(Visibility.Visible, ((FrameworkElement)paint.FindName("ShapePreview")).Visibility);
+            ushort ShapeAlpha(int x, int y) => doc.ActiveLayer!.Surface.ReadRaw(new Int32Rect(x, y, 1, 1), fromBackup: false)[3];
+            Assert.Equal(0, ShapeAlpha(200, 100));
+            paint.CommitShape();
+            Assert.False(paint.IsShaping);
+            Assert.True(ShapeAlpha(200, 100) > 0);
+            Assert.Equal(0, ShapeAlpha(200, 150));
+            Assert.Equal(Visibility.Collapsed, ((FrameworkElement)paint.FindName("ShapePreview")).Visibility);
+            Invoke(paint, "Undo_Click", null, null);
+            Assert.Equal(0, ShapeAlpha(200, 100));
+            // 折れ線は、途中で取り消すと何も描かない
+            ((RadioButton)paint.FindName("PolylineShape")).IsChecked = true;
+            shapePoints.AddRange([new Point(50, 50), new Point(80, 60)]);
+            Assert.True(paint.IsShaping);
+            paint.CancelShape();
+            Assert.False(paint.IsShaping);
+            Assert.Equal(0, ShapeAlpha(65, 55));
+            ((RadioButton)paint.FindName("RectTool")).IsChecked = true;
+
             // 表示の回転・左右反転は見た目だけ（絵の大きさは変わらない）
             paint.RotateView(5);
             paint.RotateView(5);
@@ -237,7 +269,50 @@ public class WindowSmokeTests
             Assert.Equal(recentBefore + 1, vm.RecentImages.Items.Count);
             Assert.Equal(layers + 2, doc.Layers.Count);
             doc.CommitFloating();
+
+            // カスタム色: 最初は白。選び直すと覚えて、今の色にもなる
+            Assert.Equal(System.Windows.Media.Colors.White, paint.CustomColor(0));
+            paint.SetCustomColor(2, System.Windows.Media.Color.FromRgb(255, 210, 87));
+            Assert.Equal("#FFD257", App.Settings.PaintCustomColors[2]);
+            Assert.Equal(PaintWindow.CustomColorCount, App.Settings.PaintCustomColors.Count);
+            Assert.Equal(PaintWindow.CustomColorCount, ((Panel)paint.FindName("CustomSwatches")).Children.Count);
+            Assert.Equal("#FFD257", ((TextBox)paint.FindName("ColorText")).Text);
+
+            // [ ] は 1px ずつ（端数は整数にそろえ、最小は 0.5px）
+            Assert.Equal(4, PaintWindow.StepSize(3, +1));
+            Assert.Equal(3, PaintWindow.StepSize(3.4, -1));
+            Assert.Equal(4, PaintWindow.StepSize(3.4, +1));
+            Assert.Equal(0.5, PaintWindow.StepSize(1, -1));
+            Assert.Equal(200, PaintWindow.StepSize(200, +1));
             paint.Close();
+
+            // 話者の色を変える（台本の右クリック「選択している話者の色を変更…」）
+            vm.SelectedScript = script;
+            main.UpdateLayout();
+            list.SelectedItems.Clear();
+            list.SelectedItem = vm.ScriptItems[0];
+            var selectedSpeaker = main.GetType().GetMethod("SelectedSpeaker", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(main, null);
+            Assert.Equal("めたん", selectedSpeaker);
+            vm.SetSpeakerColor("めたん", "#123456");
+            Assert.Equal("#123456", vm.Project.SpeakerColors["めたん"]);
+            Assert.Equal(System.Windows.Media.Color.FromRgb(0x12, 0x34, 0x56), ((System.Windows.Media.SolidColorBrush)vm.ScriptItems[0].AccentBrush).Color);
+
+            // スタート画面: 「新規作成」で閉じる。台本を選ぶなど絵コンテが変わったときも閉じる
+            main.ShowStartScreen();
+            main.UpdateLayout();
+            Assert.True(main.IsStartScreenVisible);
+            Invoke(main, "StartNew_Click", null, new RoutedEventArgs());
+            Assert.False(main.IsStartScreenVisible);
+            main.ShowStartScreen();
+            vm.SelectedScript = vm.Project.Scripts[1];
+            Assert.False(main.IsStartScreenVisible);
+            // 「次回からこの画面を省略する」は設定に残る
+            main.ShowStartScreen();
+            ((CheckBox)main.FindName("SkipStartCheck")).IsChecked = true;
+            Assert.False(App.Settings.ShowStartScreen);
+            ((CheckBox)main.FindName("SkipStartCheck")).IsChecked = false;
+            Assert.True(App.Settings.ShowStartScreen);
+            main.HideStartScreen();
         }
         finally
         {

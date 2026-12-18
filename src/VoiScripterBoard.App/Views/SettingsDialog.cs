@@ -113,6 +113,7 @@ public static class SettingsDialog
         light.Checked += (_, _) => App.SetTheme("Light");
         dark.Checked += (_, _) => App.SetTheme("Dark");
         var themeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0), Children = { light, dark } };
+        var startScreen = new CheckBox { Content = "起動時にスタート画面を表示する", IsChecked = settings.ShowStartScreen, Margin = new Thickness(0, 6, 0, 0) };
 
         // ----- 全般タブ -----
         var left = new StackPanel { Width = 470, Margin = new Thickness(0, 0, 24, 0) };
@@ -138,6 +139,8 @@ public static class SettingsDialog
         right.Children.Add(new Border { Child = preview, CornerRadius = new CornerRadius(6), ClipToBounds = true });
         right.Children.Add(Heading("表示", top: 22));
         right.Children.Add(themeRow);
+        right.Children.Add(Heading("起動", top: 22));
+        right.Children.Add(startScreen);
 
         var general = new ScrollViewer
         {
@@ -208,6 +211,7 @@ public static class SettingsDialog
             settings.LineWaitMs = (int)Math.Round(w * 1000);
             settings.DefaultSilenceGapMs = (int)Math.Round(g * 1000);
             settings.Subtitle = style;
+            settings.ShowStartScreen = startScreen.IsChecked == true;
             window.DialogResult = true;
         };
         return window;

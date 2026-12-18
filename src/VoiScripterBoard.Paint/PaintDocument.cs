@@ -151,6 +151,37 @@ public sealed partial class PaintDocument : ObservableObject, IDisposable
         IsDirty = true;
     }
 
+    /// <summary>
+    /// 点の列をブラシでなぞる（図形ツール）。元に戻すと1回で消える。
+    /// 手ぶれ補正（slow_tracking）が効いたままだと角が丸まり終点まで届かないため、なぞる間だけ切る。
+    /// 経過時間は点の間隔を一定の速さで動いたものとして渡す（速さで太さが変わるブラシでも線の太さをそろえる）。
+    /// </summary>
+    public bool StrokePath(MyPaintBrush brush, IReadOnlyList<Point> points, float pressure)
+    {
+        if (points.Count < 2 || ActiveLayer is null || !ActiveLayer.IsVisible || IsStroking) return false;
+        const double speed = 1000; // px/秒
+        var tracking = brush["slow_tracking"];
+        var trackingPerDab = brush["slow_tracking_per_dab"];
+        brush["slow_tracking"] = 0;
+        brush["slow_tracking_per_dab"] = 0;
+        try
+        {
+            BeginStroke(brush, (float)points[0].X, (float)points[0].Y, pressure);
+            for (var i = 1; i < points.Count; i++)
+            {
+                var dtime = Math.Max(0.001, (points[i] - points[i - 1]).Length / speed);
+                StrokeTo(brush, (float)points[i].X, (float)points[i].Y, pressure, 0, 0, dtime);
+            }
+            EndStroke();
+        }
+        finally
+        {
+            brush["slow_tracking"] = tracking;
+            brush["slow_tracking_per_dab"] = trackingPerDab;
+        }
+        return true;
+    }
+
     public void Undo()
     {
         if (IsStroking) return;

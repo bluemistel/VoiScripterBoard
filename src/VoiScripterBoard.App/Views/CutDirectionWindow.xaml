@@ -41,6 +41,9 @@
                         <Line x:Name="MoveArrow" Stroke="#037EC9" StrokeThickness="2" IsHitTestVisible="False" />
                         <Rectangle x:Name="EndRect" Stroke="#037EC9" StrokeThickness="3" StrokeDashArray="3 2" IsHitTestVisible="False" />
                         <Rectangle x:Name="StartRect" Stroke="#D33949" StrokeThickness="3" IsHitTestVisible="False" />
+                        <!-- 編集中の枠の3分割の線と交点（構図の目安） -->
+                        <Path x:Name="ThirdsLines" StrokeThickness="1" Opacity="0.85" IsHitTestVisible="False" />
+                        <Path x:Name="ThirdsPoints" Opacity="0.85" IsHitTestVisible="False" />
                         <TextBlock x:Name="StartLabel" Text="開始" Foreground="White" Background="#D33949" Padding="4,0" FontSize="11" IsHitTestVisible="False" />
                         <TextBlock x:Name="EndLabel" Text="終了" Foreground="White" Background="#037EC9" Padding="4,0" FontSize="11" IsHitTestVisible="False" />
                     </Canvas>

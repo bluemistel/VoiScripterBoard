@@ -10,6 +10,9 @@ public sealed class AppSettings
 {
     public string Theme { get; set; } = "Light";
 
+    /// <summary>起動したときにスタート画面を出す。</summary>
+    public bool ShowStartScreen { get; set; } = true;
+
     /// <summary>絵コンテ表の列幅（列キー → 幅）。ヘッダーで変えた幅を次回も使う。</summary>
     public Dictionary<string, double> ColumnWidths { get; set; } = [];
 
@@ -51,6 +54,8 @@ public sealed class AppSettings
     /// <summary>筆圧で太さを変える強さ（0〜1）。</summary>
     public double PaintPressureSize { get; set; } = 0.6;
     public string PaintColor { get; set; } = "#2B2B2B";
+    /// <summary>描画画面のカスタム色（#RRGGBB、9 色）。ダブルクリックで色を選んだもの。</summary>
+    public List<string> PaintCustomColors { get; set; } = [];
     /// <summary>ブラシ一覧の並び（ブラシ名）。ドラッグで並べ替えた順。</summary>
     public List<string> PaintBrushOrder { get; set; } = [];
     /// <summary>ペン系・ブラシ系を変えたブラシ（ブラシ名 → "Pen" / "Brush"）。</summary>

@@ -286,7 +286,7 @@ public partial class MainWindow : Window
     {
         var dlg = new OpenFileDialog { Title = "VoiScripter のキャラクター設定 CSV", Filter = "CSV（*.csv）|*.csv|すべてのファイル|*.*" };
         if (dlg.ShowDialog(this) != true) return;
-        Try(() => ViewModel.ImportCharacterColors(dlg.FileName), "読み込めませんでした");
+        Try(() => ViewModel.ImportCharacters(dlg.FileName), "読み込めませんでした");
     }
 
     private void Settings_Click(object sender, RoutedEventArgs e)

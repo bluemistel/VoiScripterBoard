@@ -68,6 +68,15 @@
         <Setter Property="FontWeight" Value="Bold" />
     </Style>
 
+    <!-- secondary の色で塗ったボタン（スタート画面など） -->
+    <Style x:Key="SecondaryColorButton" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
+        <Setter Property="Background" Value="{DynamicResource SecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+
     <Style x:Key="DestructiveButton" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
         <Setter Property="Background" Value="{DynamicResource DestructiveTintBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource DestructiveBrush}" />
@@ -304,7 +313,7 @@
                         </Grid.ColumnDefinitions>
                         <Border x:Name="Box" Width="16" Height="16" CornerRadius="4" VerticalAlignment="Center"
                                 Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1.5">
-                            <Path x:Name="Mark" Data="M 3.5,8 L 6.8,11.2 L 12.5,4.8" Stroke="{DynamicResource OnPrimaryBrush}" StrokeThickness="2"
+                            <Path x:Name="Mark" Data="M 2,6.5 L 5.3,9.7 L 11,3.3" Stroke="{DynamicResource OnPrimaryBrush}" StrokeThickness="2"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed" />
                         </Border>
                         <ContentPresenter x:Name="Content" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True" />

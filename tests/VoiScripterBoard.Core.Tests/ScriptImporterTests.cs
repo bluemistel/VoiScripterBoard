@@ -212,4 +212,90 @@ public class VoiScripterDataTests
         Assert.Equal(["b1", "b2"], scenes[0].Lines.Select(l => l.BlockId));
         Assert.NotEqual("b1", scenes[0].Lines[0].Id);
     }
+
+    // VoiScripter のプロジェクト JSON は scripts[].characters が空で、ブロックは characterId だけを持つ
+    private const string ProjectJsonWithoutCharacters = """
+        {"id":"p","name":"テスト","scenes":[
+          {"id":"s1","name":"アバン","scripts":[{"id":"x","title":"","blocks":[
+            {"id":"b1","characterId":"c1","text":"おはよう"},
+            {"id":"b2","characterId":"c2","text":"こんにちは"}],"characters":[]}]}
+        ]}
+        """;
+
+    private const string CharactersCsv = "ID,名前,アイコン,グループ,背景色\r\nc1,テストA,,,#112233\r\nc2,テストB,,,#445566\r\n";
+
+    [Fact]
+    public void Characters_csv_then_project_json_uses_speaker_names()
+    {
+        var project = new StoryboardProject();
+        VoiScripterData.ApplyCharacters(project, VoiScripterData.ParseCharactersCsv(CharactersCsv));
+        Assert.Equal(["c1", "c2"], project.Characters.Select(c => c.Id));
+        Assert.Equal("#112233", project.SpeakerColors["テストA"]);
+
+        var (_, scenes, _) = VoiScripterData.ParseProjectJson(ProjectJsonWithoutCharacters, VoiScripterData.KnownCharacters(project));
+
+        Assert.Equal(["テストA", "テストB"], scenes[0].Lines.Select(l => l.Speaker));
+    }
+
+    [Fact]
+    public void Project_json_then_characters_csv_renames_id_speakers()
+    {
+        var project = new StoryboardProject();
+        var (_, scenes, _) = VoiScripterData.ParseProjectJson(ProjectJsonWithoutCharacters, VoiScripterData.KnownCharacters(project));
+        var script = scenes[0];
+        Assert.Equal(["c1", "c2"], script.Lines.Select(l => l.Speaker));
+        project.Scripts.Add(script);
+        var cut = CutBuilder.Create(script.Lines);
+        cut.DialogueText += "\nc1「台本にない行」";
+        var scene = new Scene();
+        scene.Cuts.Add(cut);
+        project.Scenes.Add(scene);
+
+        var result = VoiScripterData.ApplyCharacters(project, VoiScripterData.ParseCharactersCsv(CharactersCsv));
+
+        Assert.Equal(2, result.RenamedLines);
+        Assert.Equal(["テストA", "テストB"], script.Lines.Select(l => l.Speaker));
+        // 台本の行から作ったカットの DIALOGUE も直す（ID で始まる行だけ）
+        Assert.Equal("テストA「おはよう」\nテストB「こんにちは」\nテストA「台本にない行」", cut.DialogueText);
+        Assert.Equal("#445566", project.SpeakerColors["テストB"]);
+    }
+
+    [Fact]
+    public void Reimporting_characters_updates_names_without_duplicates()
+    {
+        var project = new StoryboardProject();
+        VoiScripterData.ApplyCharacters(project, VoiScripterData.ParseCharactersCsv(CharactersCsv));
+        var result = VoiScripterData.ApplyCharacters(project, [new CharacterInfo("c1", "新しい名前", null)]);
+
+        Assert.Equal(0, result.Added);
+        Assert.Equal(2, project.Characters.Count);
+        Assert.Equal("新しい名前", project.Characters.Single(c => c.Id == "c1").Name);
+    }
+
+    [Fact]
+    public void Id_that_is_another_speakers_name_is_not_renamed()
+    {
+        // ID「A」が別のキャラクターの名前「A」と同じなら、その話者の行かもしれないので直さない
+        var project = new StoryboardProject();
+        var script = new ScriptBook();
+        script.Lines.Add(new ScriptLine { Kind = ScriptLineKind.Dialogue, Speaker = "A", Text = "やあ" });
+        project.Scripts.Add(script);
+
+        VoiScripterData.ApplyCharacters(project, [new CharacterInfo("A", "あかり", null), new CharacterInfo("x", "A", null)]);
+
+        Assert.Equal("A", script.Lines[0].Speaker);
+    }
+
+    [Fact]
+    public void Characters_are_saved_with_the_project()
+    {
+        var project = new StoryboardProject();
+        VoiScripterData.ApplyCharacters(project, VoiScripterData.ParseCharactersCsv(CharactersCsv));
+
+        var loaded = Storage.ProjectStore.FromJson(Storage.ProjectStore.ToJson(project));
+
+        Assert.Equal(["c1:テストA", "c2:テストB"], loaded.Characters.Select(c => $"{c.Id}:{c.Name}"));
+        // 項目のない古いファイルは空
+        Assert.Empty(Storage.ProjectStore.FromJson("""{"name":"古い"}""").Characters);
+    }
 }

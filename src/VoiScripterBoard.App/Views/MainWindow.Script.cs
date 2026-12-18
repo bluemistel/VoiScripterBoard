@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Win32;
+using VoiScripterBoard.App.Services;
 using VoiScripterBoard.App.ViewModels;
 using VoiScripterBoard.Core.Models;
 using VoiScripterBoard.Core.Script;
@@ -98,6 +99,27 @@ public partial class MainWindow
             if (AskSpeakerName() is { } name) pick(name);
         };
         menu.Items.Add(other);
+        // 話者のバッジから開いたときはその行の話者、右クリックからは選んでいる行の話者
+        var speaker = current is null ? SelectedSpeaker() : current.IsDirection ? null : current.Speaker;
+        var color = new MenuItem { Header = "選択している話者の色を変更…", IsEnabled = speaker is not null };
+        color.Click += (_, _) =>
+        {
+            if (speaker is not null) ChangeSpeakerColor(speaker);
+        };
+        menu.Items.Add(color);
+    }
+
+    /// <summary>選んでいる行の話者（1人にそろっているときだけ。ト書きは除く）。</summary>
+    private string? SelectedSpeaker()
+    {
+        var speakers = SelectedLineItems().Where(i => !i.Line.IsDirection).Select(i => i.Line.Speaker).Distinct().ToList();
+        return speakers.Count == 1 ? speakers[0] : null;
+    }
+
+    private void ChangeSpeakerColor(string speaker)
+    {
+        var current = SpeakerPalette.ColorFor(speaker, ViewModel.Project.SpeakerColors);
+        if (ColorPickerDialog.Show(this, current, $"{speaker}の色") is { } c) ViewModel.SetSpeakerColor(speaker, ColorPickerDialog.Hex(c));
     }
 
     /// <summary>新しい話者の名前を聞く（やめたら null）。</summary>

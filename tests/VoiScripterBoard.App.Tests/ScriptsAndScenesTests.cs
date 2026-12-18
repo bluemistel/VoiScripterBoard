@@ -50,6 +50,87 @@ public class ScriptsAndScenesTests
     });
 
     [Fact]
+    public void Blank_storyboard_starts_with_an_empty_direction_and_cut() => RunSta(() =>
+    {
+        var vm = new MainViewModel(new AppSettings());
+        try
+        {
+            vm.StartBlankStoryboard();
+
+            var line = Assert.Single(Assert.Single(vm.Project.Scripts).Lines);
+            Assert.True(line.IsDirection);
+            Assert.Equal("", line.Text);
+            var cut = Assert.Single(Assert.Single(vm.Project.Scenes).Cuts);
+            Assert.Same(cut, vm.SelectedCut);
+            Assert.Equal(1, cut.Number);
+            Assert.Equal([line.Id], cut.SourceLineIds);
+            Assert.Equal("", cut.ActionText);
+            Assert.Equal("", cut.DialogueText);
+            // 用意した状態が最初の状態（元に戻すで消えない・何もしなければ保存を聞かない）
+            Assert.False(vm.CanUndo);
+            Assert.False(vm.IsDirty);
+
+            // 絵コンテに中身があるときは何もしない
+            vm.StartBlankStoryboard();
+            Assert.Single(vm.Project.Scenes.Single().Cuts);
+        }
+        finally
+        {
+            vm.Close();
+        }
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void VoiScripter_project_speakers_use_character_names(bool charactersFirst) => RunSta(() =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "vsb-chars-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var vm = new MainViewModel(new AppSettings());
+        try
+        {
+            var csv = Path.Combine(dir, "characters.csv");
+            File.WriteAllText(csv, "ID,名前,アイコン,グループ,背景色\r\nc1,テストA,,,#112233\r\nc2,テストB,,,#445566\r\n", Encoding.UTF8);
+            var json = Path.Combine(dir, "project.json");
+            File.WriteAllText(json, """
+                {"name":"テスト","scenes":[{"id":"s1","name":"アバン","scripts":[{"blocks":[
+                  {"id":"b1","characterId":"c1","text":"おはよう"},
+                  {"id":"b2","characterId":"c2","text":"こんにちは"}],"characters":[]}]}]}
+                """, Encoding.UTF8);
+
+            if (charactersFirst)
+            {
+                vm.ImportCharacters(csv);
+                vm.ImportVoiScripterProject(json);
+            }
+            else
+            {
+                vm.ImportVoiScripterProject(json);
+                vm.ImportCharacters(csv);
+            }
+
+            var lines = vm.Project.Scripts.Single().Lines;
+            Assert.Equal(["テストA", "テストB"], lines.Select(l => l.Speaker));
+            Assert.Equal("#112233", vm.Project.SpeakerColors["テストA"]);
+            Assert.Equal(["c1", "c2"], vm.Project.Characters.Select(c => c.Id));
+
+            if (!charactersFirst)
+            {
+                // 話者を直したのは1回の操作なので、元に戻すと ID に戻る
+                vm.Undo();
+                Assert.Equal(["c1", "c2"], vm.Project.Scripts.Single().Lines.Select(l => l.Speaker));
+                Assert.Empty(vm.Project.Characters);
+            }
+        }
+        finally
+        {
+            vm.Close();
+            Directory.Delete(dir, true);
+        }
+    });
+
+    [Fact]
     public void Scripts_and_scenes_are_separate() => RunSta(() =>
     {
         var dir = Path.Combine(Path.GetTempPath(), "vsb-scripts-" + Guid.NewGuid().ToString("N"));

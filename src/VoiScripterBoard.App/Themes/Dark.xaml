@@ -5,6 +5,12 @@
     <sys:Boolean x:Key="IsDarkTheme">True</sys:Boolean>
     <Color x:Key="CanvasColor">#1A1A1A</Color>  <!-- エディタ背景 -->
     <SolidColorBrush x:Key="CanvasBrush" Color="#1A1A1A" />
+    <!-- スタート画面の背景（上が明るく、下が少し暗い） -->
+    <LinearGradientBrush x:Key="StartBackdropBrush" StartPoint="0.3,0" EndPoint="0.7,1">
+        <GradientStop Color="#2E2E2E" Offset="0" />
+        <GradientStop Color="#1C1C1C" Offset="0.5" />
+        <GradientStop Color="#111111" Offset="1" />
+    </LinearGradientBrush>
     <Color x:Key="PanelColor">#242424</Color>  <!-- ダイアログ・パネル本体 -->
     <SolidColorBrush x:Key="PanelBrush" Color="#242424" />
     <Color x:Key="BlockColor">#272727</Color>  <!-- 台本ブロック・表の行 -->

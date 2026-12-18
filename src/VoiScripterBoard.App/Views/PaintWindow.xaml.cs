@@ -120,6 +120,7 @@ public partial class PaintWindow : Window
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
         if (_doc.IsStroking) _doc.EndStroke();
+        if (_discard) CancelShape(); else CommitShape();
         if (_discard) _doc.CancelFloating();
         else if (_doc.IsFloating)
         {
@@ -197,6 +198,13 @@ public partial class PaintWindow : Window
         if (BrushList.SelectedItem is not null) ApplyBrushOverrides();
     }
 
+    /// <summary>[ ] で太さを 1px ずつ変える。端数は整数にそろえ、1px より細くするときは最小の太さにする。</summary>
+    public static double StepSize(double size, int direction)
+    {
+        var next = direction > 0 ? Math.Floor(size) + 1 : Math.Ceiling(size) - 1;
+        return Math.Clamp(next, MinSize, MaxSize);
+    }
+
     private void SizeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_settingSize || SizeText is null || BrushList is null) return;
@@ -231,26 +239,71 @@ public partial class PaintWindow : Window
         _brush.RadiusPixels = (float)(_size * scale);
     }
 
+    /// <summary>カスタム色の数。</summary>
+    public const int CustomColorCount = 9;
+
+    private readonly List<Button> _customSwatches = [];
+
     private void BuildSwatches()
     {
         foreach (var hex in SwatchColors)
         {
             SpeakerPalette.TryParse(hex, out var c);
-            var b = new Button
-            {
-                Width = 24,
-                Height = 24,
-                Margin = new Thickness(0, 0, 4, 4),
-                Padding = new Thickness(0),
-                Background = SpeakerPalette.Brush(c),
-                ToolTip = hex,
-                Style = (Style)FindResource("ButtonBase"),
-            };
-            b.SetResourceReference(BorderBrushProperty, "ButtonBorderBrush");
-            b.BorderThickness = new Thickness(1);
+            var b = MakeSwatch(c, hex);
             b.Click += (_, _) => SetColor(c);
             Swatches.Children.Add(b);
         }
+        // カスタム色: クリックでその色にし、ダブルクリックで色を選び直す。最初は白
+        var saved = App.Settings.PaintCustomColors;
+        for (var i = 0; i < CustomColorCount; i++)
+        {
+            var index = i;
+            var c = i < saved.Count && SpeakerPalette.TryParse(saved[i], out var sc) ? Color.FromRgb(sc.R, sc.G, sc.B) : Colors.White;
+            var b = MakeSwatch(c, CustomSwatchTip(c));
+            b.Click += (_, _) => SetColor(CustomColor(index));
+            b.MouseDoubleClick += (_, e) =>
+            {
+                e.Handled = true;
+                EditCustomColor(index);
+            };
+            _customSwatches.Add(b);
+            CustomSwatches.Children.Add(b);
+        }
+    }
+
+    private Button MakeSwatch(Color c, string tip)
+    {
+        var b = new Button
+        {
+            Width = 26,
+            Height = 26,
+            Margin = new Thickness(0, 0, 4, 4),
+            Padding = new Thickness(0),
+            Background = SpeakerPalette.Brush(c),
+            ToolTip = tip,
+            Style = (Style)FindResource("ButtonBase"),
+        };
+        b.SetResourceReference(BorderBrushProperty, "ButtonBorderBrush");
+        b.BorderThickness = new Thickness(1);
+        return b;
+    }
+
+    private static string CustomSwatchTip(Color c) => $"{ColorPickerDialog.Hex(c)}\nダブルクリックで色を選ぶ";
+
+    public Color CustomColor(int index) => ((SolidColorBrush)_customSwatches[index].Background).Color;
+
+    /// <summary>カスタム色を変えて覚え、今の色にもする。</summary>
+    public void SetCustomColor(int index, Color c)
+    {
+        _customSwatches[index].Background = SpeakerPalette.Brush(c);
+        _customSwatches[index].ToolTip = CustomSwatchTip(c);
+        App.Settings.PaintCustomColors = Enumerable.Range(0, CustomColorCount).Select(i => ColorPickerDialog.Hex(CustomColor(i))).ToList();
+        SetColor(c);
+    }
+
+    private void EditCustomColor(int index)
+    {
+        if (ColorPickerDialog.Show(this, CustomColor(index), "カスタム色") is { } c) SetCustomColor(index, c);
     }
 
     private void SetColor(Color c)
@@ -362,6 +415,11 @@ public partial class PaintWindow : Window
     private void Input_MouseDown(object sender, MouseButtonEventArgs e)
     {
         if (IsPanning) return;
+        if (_tool == PaintTool.Shape)
+        {
+            ShapeDown(e);
+            return;
+        }
         if (!IsDrawTool)
         {
             SelectDown(e);
@@ -382,6 +440,11 @@ public partial class PaintWindow : Window
             return;
         }
         if (_tool == PaintTool.Hand) return;
+        if (_tool == PaintTool.Shape)
+        {
+            ShapeMove(e.GetPosition(InputLayer));
+            return;
+        }
         if (!IsDrawTool)
         {
             UpdateSelectCursor(e.GetPosition(InputLayer));
@@ -397,6 +460,11 @@ public partial class PaintWindow : Window
         if (_selectDrag != SelectDrag.None)
         {
             SelectUp(e.GetPosition(InputLayer));
+            return;
+        }
+        if (_tool == PaintTool.Shape)
+        {
+            ShapeUp(e.GetPosition(InputLayer));
             return;
         }
         if (e.StylusDevice is not null || !_mouseStroke) return;
@@ -415,6 +483,11 @@ public partial class PaintWindow : Window
             SelectUp(Mouse.GetPosition(InputLayer));
             return;
         }
+        if (_shapeDragging)
+        {
+            ShapeUp(Mouse.GetPosition(InputLayer));
+            return;
+        }
         if (!_mouseStroke) return;
         _mouseStroke = false;
         EndStroke();
@@ -422,7 +495,13 @@ public partial class PaintWindow : Window
 
     // ===================== アンドゥ・キー操作 =====================
 
-    private void Undo_Click(object sender, RoutedEventArgs e) { _doc.Undo(); UpdateUndoButtons(); }
+    private void Undo_Click(object sender, RoutedEventArgs e)
+    {
+        // 図形を決めている途中なら、まずそれを取り消す
+        if (IsShaping) CancelShape();
+        else _doc.Undo();
+        UpdateUndoButtons();
+    }
 
     private void Redo_Click(object sender, RoutedEventArgs e) { _doc.Redo(); UpdateUndoButtons(); }
 
@@ -432,6 +511,16 @@ public partial class PaintWindow : Window
         var ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
         var shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
         if (_selectDrag != SelectDrag.None) return;
+        if (IsShaping)
+        {
+            switch (e.Key)
+            {
+                case Key.Enter:
+                    CommitShape(); e.Handled = true; return;
+                case Key.Escape:
+                    CancelShape(); e.Handled = true; return;
+            }
+        }
         switch (e.Key)
         {
             case Key.C when ctrl:
@@ -478,6 +567,8 @@ public partial class PaintWindow : Window
                 SetTool(PaintTool.Fill); e.Handled = true; return;
             case Key.H when !ctrl:
                 SetTool(PaintTool.Hand); e.Handled = true; return;
+            case Key.U when !ctrl:
+                SetTool(PaintTool.Shape); e.Handled = true; return;
             case Key.R when ctrl && !shift:
                 ToggleViewFlip(); e.Handled = true; return;
             case Key.OemMinus or Key.Subtract when !ctrl:
@@ -493,9 +584,9 @@ public partial class PaintWindow : Window
             case Key.Z when ctrl:
                 Undo_Click(sender, e); e.Handled = true; break;
             case Key.OemOpenBrackets:
-                SetSize(SliderToSize(Math.Max(0, SizeSlider.Value - 0.04))); e.Handled = true; break;
+                SetSize(StepSize(_size, -1)); e.Handled = true; break;
             case Key.OemCloseBrackets:
-                SetSize(SliderToSize(Math.Min(1, SizeSlider.Value + 0.04))); e.Handled = true; break;
+                SetSize(StepSize(_size, +1)); e.Handled = true; break;
             case Key.Space:
                 _spaceHeld = true; InputLayer.Cursor = Cursors.Hand; e.Handled = true; break;
             case Key.Escape:
@@ -510,7 +601,7 @@ public partial class PaintWindow : Window
         InputLayer.Cursor = ToolCursor;
     }
 
-    /// <summary>今の道具のときのキャンバスのカーソル。</summary>
+    /// <summary>今のツールのときのキャンバスのカーソル。</summary>
     private Cursor ToolCursor => _tool switch
     {
         PaintTool.Brush or PaintTool.Eraser => Cursors.Pen,
@@ -703,7 +794,7 @@ public partial class PaintWindow : Window
 
     // ===================== 範囲選択・切り取り・コピー・貼り付け =====================
 
-    private enum PaintTool { Brush, Eraser, Rect, Lasso, Fill, Hand }
+    private enum PaintTool { Brush, Eraser, Rect, Lasso, Fill, Shape, Hand }
 
     private enum SelectDrag { None, NewRect, Lasso, Move, Scale, Rotate }
 
@@ -739,13 +830,15 @@ public partial class PaintWindow : Window
             : sender == LassoTool ? PaintTool.Lasso
             : sender == FillTool ? PaintTool.Fill
             : sender == HandTool ? PaintTool.Hand
+            : sender == ShapeTool ? PaintTool.Shape
             : PaintTool.Brush;
         SetTool(tool);
     }
 
     /// <summary>
-    /// 道具を切り替える。左の欄は道具に合わせて入れ替わる
-    /// （ブラシ: ブラシ・太さ・色、消しゴム: 消す形・太さ、範囲: 選び方と切り取り・コピー・貼り付け）。
+    /// ツールを切り替える。左の欄はツールに合わせて入れ替わる
+    /// （ブラシ: ブラシ・太さ・色、消しゴム: 消す形・太さ、範囲: 選び方と切り取り・コピー・貼り付け、
+    /// 図形: 図形の種類とブラシ・太さ・色）。
     /// </summary>
     private void SetTool(PaintTool tool)
     {
@@ -758,6 +851,7 @@ public partial class PaintWindow : Window
                 PaintTool.Eraser => EraserTool,
                 PaintTool.Rect or PaintTool.Lasso or PaintTool.Fill => SelectTool,
                 PaintTool.Hand => HandTool,
+                PaintTool.Shape => ShapeTool,
                 _ => BrushTool,
             };
             button.IsChecked = true;
@@ -770,14 +864,16 @@ public partial class PaintWindow : Window
             _updatingTool = false;
         }
         if (tool == _tool) return;
+        if (_tool == PaintTool.Shape) CommitShape();
         _tool = tool;
-        if (IsDrawTool || tool == PaintTool.Fill)
+        if (IsDrawTool || tool is PaintTool.Fill or PaintTool.Shape)
         {
             _doc.CommitFloating();
-            if (IsDrawTool) ShowBrushesFor(eraser: tool == PaintTool.Eraser);
+            if (IsDrawTool || tool == PaintTool.Shape) ShowBrushesFor(eraser: tool == PaintTool.Eraser);
         }
-        DrawPanel.Visibility = IsDrawTool ? Visibility.Visible : Visibility.Collapsed;
-        ColorPanel.Visibility = tool is PaintTool.Brush or PaintTool.Fill ? Visibility.Visible : Visibility.Collapsed;
+        DrawPanel.Visibility = IsDrawTool || tool == PaintTool.Shape ? Visibility.Visible : Visibility.Collapsed;
+        ShapePanel.Visibility = tool == PaintTool.Shape ? Visibility.Visible : Visibility.Collapsed;
+        ColorPanel.Visibility = tool is PaintTool.Brush or PaintTool.Fill or PaintTool.Shape ? Visibility.Visible : Visibility.Collapsed;
         SelectPanel.Visibility = IsSelectShape(tool) ? Visibility.Visible : Visibility.Collapsed;
         FillAllLayers.Visibility = tool == PaintTool.Fill ? Visibility.Visible : Visibility.Collapsed;
         HandPanel.Visibility = tool == PaintTool.Hand ? Visibility.Visible : Visibility.Collapsed;

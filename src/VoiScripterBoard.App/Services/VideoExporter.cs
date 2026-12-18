@@ -17,10 +17,13 @@ public readonly record struct VideoProgress(int Frame, int TotalFrames);
 /// </summary>
 public static class VideoExporter
 {
-    /// <summary>設定のパス → PATH の順に ffmpeg.exe を探す。</summary>
+    /// <summary>
+    /// 設定のパス → PATH の順に ffmpeg.exe を探す。
+    /// 設定のパスは FFmpeg でなければ使わない（間違えて選んだ exe で書き出しが失敗し続けないように）。
+    /// </summary>
     public static string? FindFfmpeg(string? configured)
     {
-        if (!string.IsNullOrWhiteSpace(configured) && File.Exists(configured)) return configured;
+        if (!string.IsNullOrWhiteSpace(configured) && IsFfmpeg(configured)) return configured;
         var path = Environment.GetEnvironmentVariable("PATH") ?? "";
         foreach (var dir in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {
@@ -37,6 +40,49 @@ public static class VideoExporter
         foreach (var guess in new[] { @"C:\ffmpeg\bin\ffmpeg.exe", @"C:\ffmpeg\ffmpeg.exe" })
             if (File.Exists(guess)) return guess;
         return null;
+    }
+
+    /// <summary>
+    /// <paramref name="path"/> が FFmpeg か。<c>-version</c> を付けて起動し、出力が "ffmpeg version" で始まるかで判定する。
+    /// 標準入力はすぐ閉じ、応答がなければ打ち切るので、入力を待つ exe を選ばれても止まらない。
+    /// </summary>
+    public static bool IsFfmpeg(string path, int timeoutMs = 5000)
+    {
+        if (!File.Exists(path)) return false;
+        var psi = new ProcessStartInfo(path, "-version")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+        };
+        Process? process = null;
+        try
+        {
+            process = Process.Start(psi);
+            if (process is null) return false;
+            process.StandardInput.Close();
+            var output = process.StandardOutput.ReadToEndAsync();
+            _ = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(timeoutMs) || !output.Wait(1000)) return false;
+            return output.Result.TrimStart().StartsWith("ffmpeg version", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+        {
+            return false; // 実行できないファイル
+        }
+        finally
+        {
+            if (process is not null)
+            {
+                try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+                catch (InvalidOperationException) { }
+                catch (System.ComponentModel.Win32Exception) { }
+                process.Dispose();
+            }
+        }
     }
 
     public static int TotalFrames(PlaybackPlan plan, int fps) => (int)Math.Max(1, Core.Ymmp.YmmpWriter.MsToFrame(plan.TotalMs, fps));

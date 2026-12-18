@@ -103,6 +103,38 @@ public class VideoExportTests
     }
 
     [Fact]
+    public void Ffmpeg_check_rejects_files_that_are_not_ffmpeg()
+    {
+        var system = Environment.GetFolderPath(Environment.SpecialFolder.System);
+        Assert.False(VideoExporter.IsFfmpeg(Path.Combine(system, "no-such-ffmpeg.exe")));
+        Assert.False(VideoExporter.IsFfmpeg(Path.Combine(system, "where.exe")));
+        // 標準入力を待つ exe でも止まらない
+        Assert.False(VideoExporter.IsFfmpeg(Path.Combine(system, "cmd.exe")));
+
+        var fake = Path.Combine(Path.GetTempPath(), "vsb-fake-" + Guid.NewGuid().ToString("N") + ".exe");
+        File.WriteAllText(fake, "not an exe");
+        try
+        {
+            Assert.False(VideoExporter.IsFfmpeg(fake));
+            // 設定に違う exe が入っていても、それは使わない
+            Assert.NotEqual(fake, VideoExporter.FindFfmpeg(fake));
+        }
+        finally
+        {
+            File.Delete(fake);
+        }
+    }
+
+    [Fact]
+    public void Ffmpeg_check_accepts_ffmpeg()
+    {
+        var ffmpeg = VideoExporter.FindFfmpeg(null);
+        if (ffmpeg is null) return; // FFmpeg のない環境では確かめられない
+        Assert.True(VideoExporter.IsFfmpeg(ffmpeg));
+        Assert.Equal(ffmpeg, VideoExporter.FindFfmpeg(ffmpeg));
+    }
+
+    [Fact]
     public void Exports_mp4_with_the_storyboard_length()
     {
         var ffmpeg = VideoExporter.FindFfmpeg(null);

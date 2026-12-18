@@ -422,9 +422,17 @@ public partial class MainWindow : Window
                     if (ffmpeg is null)
                     {
                         MessageBox.Show(this, "動画の書き出しには FFmpeg（ffmpeg.exe）が必要です。次の画面で ffmpeg.exe を選んでください。\n\n入手先: https://ffmpeg.org/download.html", "FFmpeg が見つかりません");
-                        var pick = new OpenFileDialog { Title = "ffmpeg.exe を選ぶ", Filter = "ffmpeg.exe|ffmpeg.exe|実行ファイル（*.exe）|*.exe" };
-                        if (pick.ShowDialog(this) != true) return;
-                        ffmpeg = pick.FileName;
+                        while (true)
+                        {
+                            var pick = new OpenFileDialog { Title = "ffmpeg.exe を選ぶ", Filter = "ffmpeg.exe|ffmpeg.exe|実行ファイル（*.exe）|*.exe" };
+                            if (pick.ShowDialog(this) != true) return;
+                            if (RunBusy(() => VideoExporter.IsFfmpeg(pick.FileName)))
+                            {
+                                ffmpeg = pick.FileName;
+                                break;
+                            }
+                            MessageBox.Show(this, $"選んだファイルは FFmpeg ではありません。ffmpeg.exe を選んでください。\n\n{pick.FileName}", "FFmpeg ではありません", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        }
                         App.Settings.FfmpegPath = ffmpeg;
                         App.Settings.Save();
                     }

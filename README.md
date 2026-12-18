@@ -322,6 +322,7 @@ powershell -ExecutionPolicy Bypass -File build\package.ps1
 - `dist\VoiScripterBoard-<バージョン>-win-x64.zip` が作られる
 - .NET ランタイムを同梱した自己完結型
 - 利用者向けの説明（`build/package/はじめにお読みください.txt`）と、同梱ソフトのライセンス（`licenses/`）も zip に入る
+- README の「開発者向け」より前の部分は `使い方.html` として zip に入る（`build/make-guide.ps1`。PowerShell 7 が必要）
 - バージョンは `Directory.Build.props` の `Version`
 - ffmpeg は同梱しない
 

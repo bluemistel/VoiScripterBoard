@@ -40,7 +40,7 @@ public static class ExportDialog
         (ExportFormat.SheetPdf, "絵コンテシート（PDF）", "A4 縦・1ページ5カットの用紙形式"),
         (ExportFormat.SheetPng, "絵コンテシート（PNG）", "PDF と同じ用紙を1ページ1枚の画像で"),
         (ExportFormat.Script, "台本（CSV / TXT）", "「話者,セリフ」形式。VoiScripter で読み込めます"),
-        (ExportFormat.Package, "VoiScripter 用の絵コンテ（.vsbx）", "台本とカットの絵。VoiScripter のストーリーボードに差し込めます"),
+        (ExportFormat.Package, "VoiScripter 用の絵コンテ（.vsbx）", "台本とカットの絵。VoiScripter のストーリーパネルに差し込めます"),
     ];
 
     public static ExportRequest? Show(Window owner, StoryboardProject project, Scene? currentScene, AppSettings settings, ScriptBook? currentScript = null, Cut? currentCut = null)

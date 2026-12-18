@@ -192,7 +192,7 @@ VoiScripterBoard は合成音声で動画を作る人のための絵コンテ作
 | カットの画像（PNG） | 1カット1枚。ファイル名は `絵コンテ名_S01_C001.png` |
 | 絵コンテシート（PDF / PNG） | A4 縦、1ページ5カット |
 | 台本（CSV / TXT） | 「話者,セリフ」形式 |
-| VoiScripter 用の絵コンテ（.vsbx） | 下の「VoiScripter との連携」を参照 |
+| VoiScripter 用の絵コンテ（.vsbx） | 台本とカットの絵。下の「絵コンテの共有（.vsbx）」を参照 |
 
 ### 設定
 
@@ -264,15 +264,29 @@ VoiScripterBoard は合成音声で動画を作る人のための絵コンテ作
 
 ## VoiScripter との連携
 
-台本エディター VoiScripter と組み合わせて使えます。
+台本エディター VoiScripter と組み合わせて使えます。スタート画面の「ダウンロード」で VoiScripter の配布ページ（BOOTH）を開けます。
+
+### 台本とキャラクター設定
 
 - VoiScripter の台本（CSV / TXT）とプロジェクト（JSON）を読み込める
 - 「ファイル」＞「キャラクター設定を読み込む…」で、VoiScripter のキャラクター設定（CSV）から話者名と色を読み込める
 - VoiScripter のプロジェクトの話者を名前で表示するには、キャラクター設定も読み込む（読み込む順番はどちらが先でもよい）
 - 書き出した台本（CSV / TXT）は VoiScripter で読み込める
-- 「VoiScripter 用の絵コンテ（.vsbx）」で、台本とカットの絵を1つのファイルにまとめて書き出せる
-- スタート画面の「ダウンロード」で VoiScripter の配布ページ（BOOTH）を開ける
-- VoiScripter 側の .vsbx の読み込みは実装中
+
+### 絵コンテの共有（.vsbx）
+
+.vsbx は台本とカットの絵を1つにまとめたファイルです。VoiScripterBoard と VoiScripter のどちらでも読み書きできます。
+
+- VoiScripter に渡す
+  - 「書き出し」で「VoiScripter 用の絵コンテ（.vsbx）」を選んで書き出す
+  - VoiScripter で読み込むと、カットごとに区切りと絵が台本のストーリーパネルに入る
+  - VoiScripter のプロジェクト（JSON）から読み込んだ台本は、VoiScripter の同じシーンに差し込まれる
+  - 差し込まれたシーンのストーリーパネルの区切りは、カットに合わせて置き換わる
+- VoiScripter から受け取る
+  - スタート画面の「.vsbx」か「ファイル」＞「絵コンテのパッケージを読み込む…」で読み込む
+  - 台本ペインに .vsbx をドロップしても読み込める
+  - ストーリーパネルの区切り1つが1カットになり、区切りの絵がカットの絵になる
+  - 読み込むたびに台本とシーンが追加される
 
 .vsbx の仕様は [docs/exchange-package.md](docs/exchange-package.md) に書いています。
 

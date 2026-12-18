@@ -42,6 +42,10 @@ public static class Changelog
             [
                 "YMM4 プロジェクト（.ymmp）・動画（MP4）・絵コンテシート（PDF / PNG）・カットの画像・台本",
             ]),
+            new("VoiScripter との連携",
+            [
+                "VoiScripter と絵コンテ（台本とカットの絵）を .vsbx で共有",
+            ]),
         ]),
     ];
 }

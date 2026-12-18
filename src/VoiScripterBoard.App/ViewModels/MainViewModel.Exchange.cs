@@ -29,7 +29,7 @@ public sealed partial class MainViewModel
                 Project.Scenes.Add(scene);
                 foreach (var (cut, image) in images)
                 {
-                    if (DecodePng(content.File(image)) is not { } bitmap)
+                    if (DecodeImage(content.File(image)) is not { } bitmap)
                     {
                         failed++;
                         continue;
@@ -51,7 +51,8 @@ public sealed partial class MainViewModel
         return failed;
     }
 
-    private static BitmapSource? DecodePng(byte[]? bytes)
+    /// <summary>カットの絵（PNG。VoiScripter が書き出したパッケージでは JPEG もある）。読めなければ null。</summary>
+    private static BitmapSource? DecodeImage(byte[]? bytes)
     {
         if (bytes is null) return null;
         try

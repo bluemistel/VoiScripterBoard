@@ -125,4 +125,79 @@ public class StoryboardExporterTests
             }
         });
     }
+
+    /// <summary>
+    /// VoiScripter が書き出すパッケージ（無圧縮の zip、video なし、durationMs は 0、カットの絵は JPEG もある）を読める。
+    /// </summary>
+    [Fact]
+    public void Imports_package_written_by_VoiScripter()
+    {
+        RunSta(() =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "vsb-vsx-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            var vm = new VoiScripterBoard.App.ViewModels.MainViewModel(new AppSettings());
+            try
+            {
+                var bitmap = new WriteableBitmap(64, 36, 96, 96, PixelFormats.Bgra32, null);
+                var jpeg = new JpegBitmapEncoder();
+                jpeg.Frames.Add(BitmapFrame.Create(bitmap));
+                using var jpegBytes = new MemoryStream();
+                jpeg.Save(jpegBytes);
+
+                const string manifest = """
+                    {
+                      "format": "voiscripter-storyboard",
+                      "formatVersion": 1,
+                      "generator": { "app": "VoiScripter", "version": "0.4.1" },
+                      "title": "作品",
+                      "speakerColors": { "めたん": "#E07AB0" },
+                      "scenes": [{
+                        "name": "アバン", "voiScripterSceneId": "s1", "script": "S01_script.csv",
+                        "lines": [
+                          { "kind": "direction", "speaker": "", "text": "朝の教室", "blockId": "b1" },
+                          { "kind": "dialogue", "speaker": "めたん", "text": "おはよう", "blockId": "b2" },
+                          { "kind": "dialogue", "speaker": "めたん", "text": "いい天気", "blockId": "b3" }
+                        ],
+                        "cuts": [
+                          { "number": 1, "firstLine": 0, "lines": [0, 1], "image": "images/S01_C001.jpg", "durationMs": 0,
+                            "action": "朝の教室", "dialogue": "めたん「おはよう」" },
+                          { "number": 2, "firstLine": 2, "lines": [2], "image": null, "durationMs": 0,
+                            "action": "", "dialogue": "めたん「いい天気」" }
+                        ]
+                      }]
+                    }
+                    """;
+                var path = Path.Combine(dir, "作品.vsbx");
+                using (var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create))
+                {
+                    void Add(string name, byte[] data)
+                    {
+                        using var s = zip.CreateEntry(name, System.IO.Compression.CompressionLevel.NoCompression).Open();
+                        s.Write(data);
+                    }
+                    Add("manifest.json", System.Text.Encoding.UTF8.GetBytes(manifest));
+                    Add("S01_script.csv", System.Text.Encoding.UTF8.GetBytes("﻿ト書き,朝の教室\r\nめたん,おはよう\r\nめたん,いい天気\r\n"));
+                    Add("images/S01_C001.jpg", jpegBytes.ToArray());
+                }
+
+                Assert.Equal(0, vm.ImportPackage(path));
+
+                var scene = Assert.Single(vm.Project.Scenes);
+                Assert.Equal(2, scene.Cuts.Count);
+                Assert.False(scene.Cuts[0].Picture.IsEmpty);
+                Assert.True(scene.Cuts[1].Picture.IsEmpty);
+                var script = Assert.Single(vm.Project.Scripts);
+                Assert.Equal(["b1", "b2", "b3"], script.Lines.Select(l => l.BlockId));
+                Assert.Equal("s1", script.SourceSceneId);
+                Assert.Equal("#E07AB0", vm.Project.SpeakerColors["めたん"]);
+                Assert.Equal("作品", vm.Project.Name);
+            }
+            finally
+            {
+                vm.Close();
+                Directory.Delete(dir, recursive: true);
+            }
+        });
+    }
 }

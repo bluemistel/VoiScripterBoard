@@ -31,7 +31,7 @@ images/S01_C001.png    カットの絵。絵のないカットにはない
 {
   "format": "voiscripter-storyboard",
   "formatVersion": 1,
-  "generator": { "app": "VoiScripterBoard", "version": "0.8.1" },
+  "generator": { "app": "VoiScripterBoard", "version": "1.0.0" },
   "title": "作品名",
   "video": { "width": 1920, "height": 1080, "fps": 30 },
   "speakerColors": { "めたん": "#E07AB0" },

@@ -17,7 +17,7 @@ public static class Changelog
 {
     public static IReadOnlyList<ChangeEntry> Entries { get; } =
     [
-        new("1.0.0", "リリース準備中",
+        new("1.0.0", "2026/12/19",
         [
             new("台本から絵コンテを作る",
             [

@@ -50,6 +50,11 @@ ffmpeg.exe の場所を聞かれるので選んでください。
 %LOCALAPPDATA%\VoiScripterBoard も削除してください。
 
 
+■ ライセンス
+VoiScripterBoard は GNU General Public License v3.0（GPLv3）で公開しています。
+全文は LICENSE.txt にあります。
+
+
 ■ 同梱しているソフトウェア
 描画には libmypaint（ISC ライセンス）を、ブラシには mypaint-brushes（CC0）を使っています。
 各ライセンスは licenses フォルダにあります。

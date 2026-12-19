@@ -321,7 +321,7 @@ powershell -ExecutionPolicy Bypass -File build\package.ps1
 
 - `dist\VoiScripterBoard-<バージョン>-win-x64.zip` が作られる
 - .NET ランタイムを同梱した自己完結型
-- 利用者向けの説明（`build/package/はじめにお読みください.txt`）と、同梱ソフトのライセンス（`licenses/`）も zip に入る
+- 利用者向けの説明（`build/package/はじめにお読みください.txt`）、このソフトのライセンス（`LICENSE.txt`）、同梱ソフトのライセンス（`licenses/`）も zip に入る
 - README の「開発者向け」より前の部分は `使い方.html` として zip に入る（`build/make-guide.ps1`。PowerShell 7 が必要）
 - バージョンは `Directory.Build.props` の `Version`
 - ffmpeg は同梱しない
@@ -374,3 +374,11 @@ powershell -ExecutionPolicy Bypass -File build\package.ps1
 - CommunityToolkit.Mvvm（MIT）
 
 libmypaint と json-c は `vsb_mypaint.dll` に静的リンクしています。ライセンス文は DLL と同じフォルダに置かれます。
+
+---
+
+## ライセンス
+
+VoiScripterBoard は GNU General Public License v3.0（GPLv3）で公開しています。全文は [LICENSE](LICENSE) にあります。
+
+同梱しているソフトウェアのライセンスは「サードパーティ」を参照してください。

@@ -38,6 +38,7 @@ foreach ($required in 'VoiScripterBoard.exe', 'vsb_mypaint.dll', 'Brushes\deevad
 
 # 利用者向けの説明と、同梱しているソフトのライセンス
 Copy-Item (Join-Path $PSScriptRoot 'package\はじめにお読みください.txt') $stage
+Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE.txt')
 # 使い方は README.md の利用者向けの部分から作る（ConvertFrom-Markdown が要るので pwsh で実行）
 if (-not (Get-Command pwsh -ErrorAction SilentlyContinue)) { throw '使い方.html を作るには PowerShell 7（pwsh）が必要です' }
 pwsh -NoProfile -File (Join-Path $PSScriptRoot 'make-guide.ps1') -OutFile (Join-Path $stage '使い方.html')
